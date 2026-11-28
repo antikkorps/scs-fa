@@ -1264,6 +1264,13 @@ _Complément (2026-10-19, décision Franck)_ : statistiques Umami conservées **
 - [ ] 12.16h — **Accueil sans articles** : la sélection de produits et la sélection Gun Art quittent l'accueil, qui reste « choisis ton univers » _(Franck 2026-11-28)_
 - [ ] 12.16i — **« Poser une question » sur chaque fiche** : formulaire de contact avec la référence du produit jointe d'office, envoyé **par e-mail seulement** pour l'instant, comme une demande de contact _(Franck 2026-11-28)_
 - [ ] 12.16j — **« Parlons-en ensemble »** (icône téléphone) : lien vers la page de prise de rendez-vous **Cal.com** de la boutique, l'adresse saisie au back-office (pas de dépendance, un simple lien ; rien n'apparaît tant qu'elle est vide) _(Franck 2026-11-28 : ils ne pourront pas toujours répondre au téléphone)_
+- [x] 12.16k — **Commission de Franck et part de Florian calculées sur la marge**, plus sur le chiffre d'affaires _(inquiétude de Fred ; décisions de Franck le 2026-11-28)_. Avant : « Commission (5 %) » = 5 % du CA net **TTC**, et Florian touchait sa part du prix de vente HT. Désormais :
+  - **marge d'une ligne** = vente HT (remise VIP déduite) − prix d'achat − charges, **figés à la commande** dans une table réservée à l'admin (`order_line_costs`), **jamais dans `items_json`** que le client lit sur sa page de commande ;
+  - **Florian** (bénéficiaire « conseil ») : son taux s'applique à cette marge, jamais en dessous de 0 ; **Sylvain** (« artiste ») reste sur le prix de vente (le site vend pour son compte) ;
+  - **Franck** : `COMMISSION_RATE_PCT` (5 %, réglé dans l'env, pas au back-office) de la marge **après** la part de Florian et de Sylvain, au prorata des remboursements ; les pertes compensent les gains sur la période, la commission n'est jamais négative ; frais de port exclus ;
+  - **prix d'achat inconnu à la vente** : la ligne compte 0 de marge (pour Franck comme pour Florian), et `/admin/metrics` liste ces ventes avec un lien vers la commande, ainsi que les commandes payées passées avant ce changement (rien de figé pour elles) ;
+  - le panneau de rentabilité de la fiche produit calcule la part du conseil sur la marge, lui aussi
+- [ ] 12.16k-bis — **Compléter après coup** le prix d'achat d'une vente signalée (aujourd'hui figé à vide : le saisir sur la fiche ne vaut que pour les ventes suivantes), et recalculer la part de Florian non encore versée
 - Hors code : une entrée « Occasion » sous Chasse et sous Tir sportif = une entrée du menu filtrée sur `occasion` + l'usage, à créer par Fred
 
 **Reportés**

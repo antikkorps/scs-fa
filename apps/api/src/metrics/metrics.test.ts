@@ -1,11 +1,21 @@
-import { CURRENT_RGPD_CONSENT_VERSION } from "@armurier/shared"
+import { randomUUID } from "node:crypto"
+import { CURRENT_RGPD_CONSENT_VERSION, orderReference } from "@armurier/shared"
 import { hash } from "@node-rs/argon2"
 import { inArray, like } from "drizzle-orm"
 import type { FastifyInstance } from "fastify"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { buildApp } from "../app.js"
 import { db } from "../db/client.js"
-import { auditLogs, legalDocuments, orders, refunds, users } from "../db/schema.js"
+import {
+  auditLogs,
+  beneficiaries,
+  beneficiaryPayouts,
+  legalDocuments,
+  orderLineCosts,
+  orders,
+  refunds,
+  users,
+} from "../db/schema.js"
 import { signIn } from "../test/sign-in.js"
 
 // Test data lives in a historical window (March 2025) so the period filter
@@ -35,6 +45,8 @@ describe("admin metrics API (Story 7.3)", () => {
   let adminToken: string
   let customerToken: string
   let customerId: string
+  let unknownCostOrder: string
+  let advisorId: string
 
   async function cleanup() {
     const userIds = db
@@ -47,6 +59,32 @@ describe("admin metrics API (Story 7.3)", () => {
     await db.delete(auditLogs).where(inArray(auditLogs.userId, userIds))
     await db.delete(orders).where(inArray(orders.userId, userIds))
     await db.delete(users).where(like(users.email, `${PREFIX}%`))
+    await db.delete(beneficiaries).where(like(beneficiaries.slug, `${PREFIX}%`))
+  }
+
+  /** The figures frozen on an order's only line when it was placed. */
+  async function freezeLine(
+    orderId: string,
+    line: { saleHt: string; costHt: string | null; chargesHt: string; variantId?: string },
+  ) {
+    await db.insert(orderLineCosts).values({ orderId, label: `Article ${orderId.slice(0, 4)}`, qty: 1, ...line })
+  }
+
+  /** What the advisor is owed on one line of an order. */
+  async function payout(
+    orderId: string,
+    line: { variantId?: string; baseHt: string; amountHt: string; paid?: boolean },
+  ) {
+    await db.insert(beneficiaryPayouts).values({
+      orderId,
+      beneficiaryId: advisorId,
+      variantId: line.variantId ?? null,
+      label: "Article",
+      sharePct: "10.00",
+      baseHt: line.baseHt,
+      amountHt: line.amountHt,
+      status: line.paid ? "paid" : "due",
+    })
   }
 
   async function makeUser(email: string, role: "customer" | "admin") {
@@ -123,9 +161,26 @@ describe("admin metrics API (Story 7.3)", () => {
     const a = await insertOrder("240.00", "received", "2025-03-10")
     const b = await insertOrder("100.00", "reconciled", "2025-03-12")
     const f = await insertOrder("200.00", "partially_refunded", "2025-03-11")
-    await insertOrder("60.00", "pending", "2025-03-15")
-    await insertOrder("500.00", "refunded", "2025-03-20")
-    await insertOrder("1000.00", "received", "2025-01-05") // outside the period
+    const pending = await insertOrder("60.00", "pending", "2025-03-15")
+    const refunded = await insertOrder("500.00", "refunded", "2025-03-20")
+    const outside = await insertOrder("1000.00", "received", "2025-01-05") // outside the period
+    unknownCostOrder = b
+
+    // Margins: a earns 100, f earns 80 of which the advisor takes 10 %, b's cost
+    // is unknown. The unpaid, refunded and out-of-period sales count for nothing.
+    await freezeLine(a, { saleHt: "200.00", costHt: "100.00", chargesHt: "0.00" })
+    await freezeLine(b, { saleHt: "100.00", costHt: null, chargesHt: "0.00" })
+    await freezeLine(f, { saleHt: "160.00", costHt: "60.00", chargesHt: "20.00" })
+    for (const id of [pending, refunded, outside]) {
+      await freezeLine(id, { saleHt: "50.00", costHt: "0.00", chargesHt: "0.00" })
+    }
+    const [advisor] = await db
+      .insert(beneficiaries)
+      .values({ slug: `${PREFIX}-flo`, name: "Florian", kind: "advisor", defaultSharePct: "10.00" })
+      .returning({ id: beneficiaries.id })
+    advisorId = advisor.id
+    // Settled after the refund: the amount is shrunk, the base and rate are not.
+    await payout(f, { baseHt: "80.00", amountHt: "6.00" })
 
     await insertRefund(a, "40.00", "succeeded")
     await insertRefund(f, "50.00", "succeeded")
@@ -160,10 +215,65 @@ describe("admin metrics API (Story 7.3)", () => {
     expect((await app.inject({ method: "GET", url: "/api/admin/metrics" })).statusCode).toBe(401)
   })
 
-  it("computes net revenue and the 5% commission over the period", async () => {
+  it("computes the net revenue over the period", async () => {
     const { data } = (await get(`/api/admin/metrics?from=${FROM}&to=${TO}`)).json()
     expect(data.revenue).toMatchObject({ grossTtc: 540, refundedTtc: 90, netTtc: 450, paidOrders: 3 })
-    expect(data.commission).toMatchObject({ ratePct: 5, amount: 22.5 })
+  })
+
+  // Franck and Fred, 2026-11-28: Franck is paid 5 % of the margin, once the
+  // advisor has his share — not 5 % of the takings.
+  it("computes the 5 % commission on the margin left after the advisor, net of refunds", async () => {
+    const { data } = (await get(`/api/admin/metrics?from=${FROM}&to=${TO}`)).json()
+    // a: 100 × 200/240 left = 83.33 ; f: (80 − 8) × 150/200 left = 54.
+    expect(data.commission).toMatchObject({ ratePct: 5, marginHt: 137.33, amount: 6.87 })
+  })
+
+  it("lists the paid sales whose purchase price was unknown, counted as no margin", async () => {
+    const { data } = (await get(`/api/admin/metrics?from=${FROM}&to=${TO}`)).json()
+    expect(data.commission.missingCost).toEqual([
+      {
+        orderId: unknownCostOrder,
+        reference: orderReference(unknownCostOrder),
+        label: `Article ${unknownCostOrder.slice(0, 4)}`,
+      },
+    ])
+  })
+
+  // April 2025, a window of its own: the cases the March figures do not cover.
+  describe("commission edge cases", () => {
+    const APRIL = "from=2025-04-01&to=2025-04-30"
+    const [rifle, scope, knife] = [randomUUID(), randomUUID(), randomUUID()]
+    let legacy: string
+
+    beforeAll(async () => {
+      // The same rifle on two lines, each with its own payout; a scope nobody is owed on.
+      const twice = await insertOrder("600.00", "received", "2025-04-02")
+      await freezeLine(twice, { variantId: rifle, saleHt: "200.00", costHt: "100.00", chargesHt: "0.00" })
+      await freezeLine(twice, { variantId: rifle, saleHt: "100.00", costHt: "50.00", chargesHt: "0.00" })
+      await freezeLine(twice, { variantId: scope, saleHt: "200.00", costHt: "100.00", chargesHt: "0.00" })
+      await payout(twice, { variantId: rifle, baseHt: "100.00", amountHt: "10.00" })
+      await payout(twice, { variantId: rifle, baseHt: "50.00", amountHt: "5.00" })
+      // Florian was paid 10, then the customer got half the order back.
+      const refundedAfter = await insertOrder("120.00", "partially_refunded", "2025-04-03")
+      await freezeLine(refundedAfter, { variantId: knife, saleHt: "100.00", costHt: "0.00", chargesHt: "0.00" })
+      await payout(refundedAfter, { variantId: knife, baseHt: "100.00", amountHt: "10.00", paid: true })
+      await insertRefund(refundedAfter, "60.00", "succeeded")
+      // Placed before the margin was frozen on orders: nothing to compute it from.
+      legacy = await insertOrder("240.00", "received", "2025-04-04")
+    })
+
+    it("matches each payout to its own line, even with the same article twice", async () => {
+      const { data } = (await get(`/api/admin/metrics?${APRIL}`)).json()
+      // (100 − 10) + (50 − 5) + 100 = 235 ; then 100 × ½ − 10 already paid = 40.
+      expect(data.commission).toMatchObject({ marginHt: 275, amount: 13.75 })
+    })
+
+    it("lists a paid order placed before the margin was frozen, rather than dropping it", async () => {
+      const { data } = (await get(`/api/admin/metrics?${APRIL}`)).json()
+      expect(data.commission.missingCost).toEqual([
+        { orderId: legacy, reference: orderReference(legacy), label: "Commande antérieure au calcul sur la marge" },
+      ])
+    })
   })
 
   it("computes the order funnel and conversion", async () => {

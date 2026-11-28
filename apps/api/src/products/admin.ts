@@ -203,6 +203,7 @@ async function loadAdminProduct(id: string) {
     chargesAmountHt: row.chargesAmountHt === null ? null : Number(row.chargesAmountHt),
     defaultChargesPct: env.DEFAULT_CHARGES_PCT,
     beneficiarySharePct: row.beneficiarySharePct === null ? (beneficiaryShare ?? 0) : Number(row.beneficiarySharePct),
+    shareOn: beneficiary?.kind === "advisor" ? "margin" : "price",
   })
 
   return {

@@ -313,7 +313,12 @@ export const adminPayoutRoutes: FastifyPluginAsync = async (fastify) => {
 /** Kept for the product/artist screens: which beneficiary an article resolves to. */
 export async function beneficiaryOfProduct(productId: string) {
   const [row] = await db
-    .select({ id: beneficiaries.id, name: beneficiaries.name, defaultSharePct: beneficiaries.defaultSharePct })
+    .select({
+      id: beneficiaries.id,
+      name: beneficiaries.name,
+      kind: beneficiaries.kind,
+      defaultSharePct: beneficiaries.defaultSharePct,
+    })
     .from(products)
     .innerJoin(beneficiaries, eq(products.beneficiaryId, beneficiaries.id))
     .where(eq(products.id, productId))

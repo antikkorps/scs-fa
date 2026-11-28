@@ -130,8 +130,8 @@ const envSchema = z.object({
   CLAMAV_HOST: z.string().default("clamav"),
   CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
 
-  // Partner commission rate (Story 7.3). Shown transparently on the admin metrics
-  // dashboard as the partner's share of net revenue. Percent, default 5%.
+  // Franck's commission rate (Story 7.3). Shown on the admin metrics dashboard as a
+  // share of the period's margin, after the third parties' shares. Percent, default 5%.
   COMMISSION_RATE_PCT: z.coerce.number().min(0).max(100).default(5),
 
   // Default charges on an article (Story 11.10): overheads that eat into the
