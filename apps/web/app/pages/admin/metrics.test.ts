@@ -11,7 +11,12 @@ mockNuxtImport("useApi", () => () => apiMock)
 const METRICS: MetricsResult = {
   period: { from: "2026-09-09", to: "2026-10-09" },
   revenue: { grossTtc: 1_234_567.89, refundedTtc: 0, netTtc: 1_234_567.89, paidOrders: 2 },
-  commission: { ratePct: 12.5, amount: 154_320.99 },
+  commission: {
+    ratePct: 12.5,
+    marginHt: 1_234_567.92,
+    amount: 154_320.99,
+    missingCost: [{ orderId: "11111111-aaaa-4aaa-8aaa-111111111111", reference: "CMD-11111111", label: "Carabine" }],
+  },
   funnel: {
     totalOrders: 3,
     paidOrders: 2,
@@ -47,6 +52,13 @@ describe("admin/metrics.vue", () => {
     expect(values).toContain("66,67 %")
     expect(values).toContain("75 %")
     expect(plainText(wrapper.text())).toContain("Commission (12,5 %)")
+  })
+
+  // Franck and Fred, 2026-11-28: the commission is on the margin, not the takings.
+  it("says the commission is a share of the margin, and lists the sales without a purchase price", async () => {
+    const wrapper = await mountPage()
+    expect(plainText(wrapper.text())).toContain("sur une marge de 1 234 567,92 €")
+    expect(wrapper.text()).toContain("Ventes sans prix d'achat (1)")
   })
 
   it("writes the average review delay with a decimal comma", async () => {

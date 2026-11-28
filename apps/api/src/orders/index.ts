@@ -21,7 +21,7 @@ import { addresses, artworkCartItems, cartItems, orders, paymentCarte, paymentVi
 import { HenrriError } from "../henrri/client.js"
 import { issuedDocument, issuedDocumentsOfOrder, pdfFileName } from "../henrri/customer.js"
 import { validationError } from "../http.js"
-import { createPayoutsForOrder } from "../payouts/service.js"
+import { recordOrderFinancials } from "../margins/record.js"
 import { customerShipments } from "../shipments/service.js"
 import { requireShopOpen } from "../shop-settings/require-shop-open.js"
 import { checkOrderAge } from "./age-check.js"
@@ -225,9 +225,9 @@ export const orderRoutes: FastifyPluginAsync = async (fastify) => {
           })
           .returning({ id: orders.id })
 
-        // Freeze what each beneficiary will be owed, at the rates in force TODAY
-        // (story 11.10). Created `pending`: nothing is due until the money lands.
-        await createPayoutsForOrder(order.id, itemsJson, tx)
+        // Freeze what each line cost and what each beneficiary will be owed, at
+        // the figures in force TODAY (story 11.10). Nothing is due until the money lands.
+        await recordOrderFinancials(order.id, itemsJson, tx)
 
         // Decrement variant stock atomically (guard prevents overselling).
         await decrementVariantStock(tx, cart.items, userId)

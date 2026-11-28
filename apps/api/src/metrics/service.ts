@@ -1,10 +1,8 @@
 import { and, count, eq, gte, lt, sql } from "drizzle-orm"
 import { db } from "../db/client.js"
 import { legalDocuments, orders, refunds } from "../db/schema.js"
-
-// Orders that count as a completed sale (mirrors PAID_PAYMENT_STATUSES). Kept as
-// a raw fragment so we filter inside SQL rather than pulling rows into JS.
-const PAID_ORDER_SQL = sql`${orders.paymentStatus} in ('received', 'reconciled', 'partially_refunded')`
+import { type CommissionResult, computeCommission } from "./commission.js"
+import { PAID_ORDER_SQL } from "./paid-orders.js"
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100
@@ -21,11 +19,8 @@ export interface MetricsResult {
     netTtc: number
     paidOrders: number
   }
-  commission: {
-    ratePct: number
-    /** Partner commission on net revenue (transparent reporting). */
-    amount: number
-  }
+  /** Franck's share of the period's margin (transparent reporting). */
+  commission: CommissionResult
   funnel: {
     totalOrders: number
     paidOrders: number
@@ -56,8 +51,8 @@ export interface MetricsInput {
 }
 
 /**
- * Aggregate the business metrics for a period: revenue (net of refunds) and the
- * partner commission, the order funnel + conversion, legal-review SLA
+ * Aggregate the business metrics for a period: revenue (net of refunds) and
+ * Franck's commission on the margin, the order funnel + conversion, legal-review SLA
  * performance, and a daily revenue series.
  *
  * Everything is computed in SQL (sums/counts/group-by) over orders placed in
@@ -69,7 +64,7 @@ export async function computeMetrics(input: MetricsInput): Promise<MetricsResult
   const now = input.now ?? new Date()
   const inPeriod = and(gte(orders.createdAt, from), lt(orders.createdAt, to))
 
-  const [[gross], [refunded], funnelRows, [reviewedRow], [overdueRow], series] = await Promise.all([
+  const [[gross], [refunded], funnelRows, [reviewedRow], [overdueRow], series, commission] = await Promise.all([
     db
       .select({ sum: sql<string>`coalesce(sum(${orders.totalTtc}), 0)`, n: count() })
       .from(orders)
@@ -111,6 +106,7 @@ export async function computeMetrics(input: MetricsInput): Promise<MetricsResult
       .where(and(inPeriod, PAID_ORDER_SQL))
       .groupBy(sql`to_char(${orders.createdAt}, 'YYYY-MM-DD')`)
       .orderBy(sql`to_char(${orders.createdAt}, 'YYYY-MM-DD')`),
+    computeCommission(from, to, commissionRatePct),
   ])
 
   const grossTtc = round2(Number(gross.sum))
@@ -131,7 +127,7 @@ export async function computeMetrics(input: MetricsInput): Promise<MetricsResult
   return {
     period: { from: from.toISOString(), to: to.toISOString() },
     revenue: { grossTtc, refundedTtc, netTtc, paidOrders: gross.n },
-    commission: { ratePct: commissionRatePct, amount: round2(netTtc * (commissionRatePct / 100)) },
+    commission,
     funnel: {
       totalOrders,
       paidOrders,

@@ -239,10 +239,18 @@ export interface OrdersSummary {
   byLegalStatus: Record<string, number>
 }
 
+/** A paid sale whose purchase price was unknown: counted as no margin. */
+export interface MissingCostSale {
+  orderId: string
+  reference: string
+  label: string
+}
+
 export interface MetricsResult {
   period: { from: string; to: string }
   revenue: { grossTtc: number; refundedTtc: number; netTtc: number; paidOrders: number }
-  commission: { ratePct: number; amount: number }
+  /** Franck's share of the period's margin (2026-11-28). */
+  commission: { ratePct: number; marginHt: number; amount: number; missingCost: MissingCostSale[] }
   funnel: {
     totalOrders: number
     paidOrders: number

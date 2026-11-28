@@ -7,7 +7,7 @@ import { round2 } from "./pricing.js"
 // paid on a sale:
 //   - **Sylvain** (artist): the shop sells Gun Art prints ON HIS BEHALF;
 //   - **Florian** (advisor): the gunsmiths buy collection pieces on his advice
-//     and pay him a commission when they sell.
+//     and pay him a share of the margin when they sell (2026-11-28).
 // A margin that ignored them would be a number that reads as profit and is not.
 
 /** What an article costs and owes, before it is sold. */
@@ -22,8 +22,13 @@ export interface ProfitabilityInput {
   chargesAmountHt?: number | null
   /** Fallback used when the article carries neither charge field. */
   defaultChargesPct?: number | null
-  /** Share of the sale owed to a third party. */
+  /** Share owed to a third party. */
   beneficiarySharePct?: number | null
+  /**
+   * What that share is taken on: the price (an artist, whose prints the shop
+   * sells on his behalf) or the margin before it (the advisor, 2026-11-28).
+   */
+  shareOn?: "price" | "margin"
 }
 
 export interface Profitability {
@@ -61,14 +66,21 @@ export function resolveChargesHt(priceHt: number, input: ProfitabilityInput): nu
   return round2((priceHt * clampPct(input.defaultChargesPct)) / 100)
 }
 
+/** The advisor is paid on the margin: nothing on a loss, nor while the cost is unknown. */
+function advisorShareBase(beforeShareHt: number, costUnknown: boolean): number {
+  return costUnknown ? 0 : Math.max(beforeShareHt, 0)
+}
+
 /** Full breakdown for one article at one selling price. */
 export function computeProfitability(input: ProfitabilityInput): Profitability {
   const priceHt = round2(Math.max(input.priceHt, 0))
   const costUnknown = input.costPriceHt === null || input.costPriceHt === undefined
   const costPriceHt = round2(Math.max(input.costPriceHt ?? 0, 0))
   const chargesHt = resolveChargesHt(priceHt, input)
-  const payoutHt = round2((priceHt * clampPct(input.beneficiarySharePct)) / 100)
-  const marginHt = round2(priceHt - costPriceHt - chargesHt - payoutHt)
+  const beforeShareHt = round2(priceHt - costPriceHt - chargesHt)
+  const shareBaseHt = input.shareOn === "margin" ? advisorShareBase(beforeShareHt, costUnknown) : priceHt
+  const payoutHt = round2((shareBaseHt * clampPct(input.beneficiarySharePct)) / 100)
+  const marginHt = round2(beforeShareHt - payoutHt)
 
   return {
     priceHt,
