@@ -45,6 +45,30 @@ describe("computeProfitability", () => {
     expect(with20.marginHt).toBe(200)
   })
 
+  // Franck and Fred, 2026-11-28: the advisor is paid on the margin, not the price.
+  it("takes an advisor's share on the margin before it", () => {
+    // 1000 − 600 achat − 50 charges = 350 ; 10 % of it = 35 ; 350 − 35 = 315
+    const p = computeProfitability({
+      priceHt: 1000,
+      costPriceHt: 600,
+      chargesPct: 5,
+      beneficiarySharePct: 10,
+      shareOn: "margin",
+    })
+    expect(p).toMatchObject({ payoutHt: 35, marginHt: 315 })
+  })
+
+  // At the sale, a line of unknown cost owes the advisor nothing: the form agrees.
+  it("owes an advisor nothing while the purchase price is unknown", () => {
+    const p = computeProfitability({ priceHt: 1000, beneficiarySharePct: 10, shareOn: "margin" })
+    expect(p).toMatchObject({ payoutHt: 0, costUnknown: true })
+  })
+
+  it("owes an advisor nothing on a piece sold at a loss", () => {
+    const p = computeProfitability({ priceHt: 100, costPriceHt: 120, beneficiarySharePct: 10, shareOn: "margin" })
+    expect(p).toMatchObject({ payoutHt: 0, marginHt: -20 })
+  })
+
   it("reports a loss rather than clamping it to zero", () => {
     // 100 − 90 achat − 10 charges − 20 reversement = −20
     const p = computeProfitability({ priceHt: 100, costPriceHt: 90, chargesPct: 10, beneficiarySharePct: 20 })

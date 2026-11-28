@@ -74,7 +74,7 @@ const chartTotal = computed(() => chart.value.reduce((s, p) => s + p.grossTtc, 0
         <div class="kpi">
           <span class="kpi__value">{{ formatEuros(m.commission.amount) }}</span>
           <span class="kpi__label">Commission ({{ formatPercent(m.commission.ratePct) }})</span>
-          <span class="kpi__hint">part partenaire sur le CA net</span>
+          <span class="kpi__hint">sur une marge de {{ formatEuros(m.commission.marginHt) }}</span>
         </div>
         <div class="kpi">
           <span class="kpi__value">{{ formatPercent(m.funnel.conversionPct) }}</span>
@@ -90,6 +90,8 @@ const chartTotal = computed(() => chart.value.reduce((s, p) => s + p.grossTtc, 0
           </span>
         </div>
       </section>
+
+      <AdminMissingCostSales :sales="m.commission.missingCost" />
 
       <section class="panel">
         <div class="panel__head">

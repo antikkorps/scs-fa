@@ -11,6 +11,7 @@ import {
   beneficiaryPayouts,
   henrriDocuments,
   legalCategories,
+  orderLineCosts,
   orders,
   productCategories,
   products,
@@ -18,8 +19,9 @@ import {
   refunds,
   users,
 } from "../db/schema.js"
+import { recordOrderFinancials } from "../margins/record.js"
 import { signIn } from "../test/sign-in.js"
-import { createPayoutsForOrder, settlePayoutsForOrder } from "./service.js"
+import { settlePayoutsForOrder } from "./service.js"
 
 const PASSWORD = "MotDePasseTresLong123!"
 const ADMIN_EMAIL = "testpayout-admin@testpayout.local"
@@ -83,7 +85,7 @@ describe("beneficiary payouts (story 11.10)", () => {
     app.inject({ method, url, headers: { authorization: `Bearer ${adminToken}` }, ...(body ? { payload: body } : {}) })
 
   /** One placed order carrying one line of the beneficiary's article. */
-  async function placeOrder(priceHt: number, qty = 1) {
+  async function placeOrder(priceHt: number, qty = 1, discountHt = 0) {
     const totalTtc = priceHt * qty * 1.2
     const [order] = await db
       .insert(orders)
@@ -110,7 +112,7 @@ describe("beneficiary payouts (story 11.10)", () => {
       .returning({ id: orders.id })
     if (!order) throw new Error("Order insert returned no row")
 
-    await createPayoutsForOrder(order.id, [{ variantId, qty, priceHt, name: "Article de test" }])
+    await recordOrderFinancials(order.id, [{ variantId, qty, priceHt, discountHt, name: "Article de test" }])
     return order.id
   }
 
@@ -155,6 +157,10 @@ describe("beneficiary payouts (story 11.10)", () => {
         categoryId: category.id,
         legalCategoryId: legal.id,
         priceHt: "1000.00",
+        // Bought for nothing, no charges: the margin is the price, which keeps
+        // the figures below readable. The margin rule has its own tests.
+        costPrice: "0.00",
+        chargesAmountHt: "0.00",
         requiresLegalVerification: false,
         published: true,
         beneficiaryId,
@@ -355,6 +361,87 @@ describe("beneficiary payouts (story 11.10)", () => {
       userRole: "admin",
       oldValue: { status: "due" },
       newValue: { status: "paid", amountHt: "100.00", beneficiary: "Florian de test", paidNotes: "Virement du 10/09" },
+    })
+  })
+
+  // Franck and Fred, 2026-11-28: the advisor is paid on what the sale earns.
+  describe("the advisor's share, on the margin", () => {
+    const setFigures = (figures: { costPrice: string | null; chargesAmountHt: string | null }) =>
+      db
+        .update(products)
+        .set(figures)
+        .where(like(products.sku, `${PREFIX}%`))
+
+    afterAll(() => setFigures({ costPrice: "0.00", chargesAmountHt: "0.00" }))
+
+    it("takes the purchase price and the charges off the sale", async () => {
+      await setFigures({ costPrice: "750.00", chargesAmountHt: "50.00" })
+      const id = await placeOrder(1000)
+      expect(await payoutsOf(id)).toMatchObject([{ baseHt: "200.00", amountHt: "20.00", sharePct: "10.00" }])
+    })
+
+    it("counts the VIP discount out of the margin, and the quantity in", async () => {
+      await setFigures({ costPrice: "750.00", chargesAmountHt: "50.00" })
+      // 2 × 1 000 − 100 of discount − 2 × 750 − 2 × 50 = 300.
+      const id = await placeOrder(1000, 2, 100)
+      expect(await payoutsOf(id)).toMatchObject([{ baseHt: "300.00", amountHt: "30.00" }])
+    })
+
+    it("owes nothing on a sale whose purchase price nobody entered, and keeps its figures", async () => {
+      await setFigures({ costPrice: null, chargesAmountHt: "50.00" })
+      const id = await placeOrder(1000)
+      expect(await payoutsOf(id)).toHaveLength(0)
+      const [line] = await db.select().from(orderLineCosts).where(eq(orderLineCosts.orderId, id))
+      expect(line).toMatchObject({ saleHt: "1000.00", costHt: null, chargesHt: "50.00", qty: 1, variantId })
+    })
+
+    it("freezes the purchase price at the sale", async () => {
+      await setFigures({ costPrice: "750.00", chargesAmountHt: "50.00" })
+      const id = await placeOrder(1000)
+      await setFigures({ costPrice: "100.00", chargesAmountHt: "0.00" })
+      await db.update(orders).set({ paymentStatus: "received" }).where(eq(orders.id, id))
+      await settlePayoutsForOrder(id)
+      expect(await payoutsOf(id)).toMatchObject([{ baseHt: "200.00", amountHt: "20.00", status: "due" }])
+    })
+
+    it("gives each line its own figures, even with the same article twice", async () => {
+      await setFigures({ costPrice: "750.00", chargesAmountHt: "50.00" })
+      const id = await placeOrder(1000)
+      await db.delete(beneficiaryPayouts).where(eq(beneficiaryPayouts.orderId, id))
+      await db.delete(orderLineCosts).where(eq(orderLineCosts.orderId, id))
+      await recordOrderFinancials(id, [
+        { variantId, qty: 1, priceHt: 1000, name: "Article de test" },
+        { variantId, qty: 2, priceHt: 1000, discountHt: 100, name: "Article de test" },
+      ])
+      const bases = (await payoutsOf(id)).map((row) => row.baseHt).sort()
+      expect(bases).toEqual(["200.00", "300.00"])
+      const sales = (await db.select().from(orderLineCosts).where(eq(orderLineCosts.orderId, id))).map(
+        (row) => row.saleHt,
+      )
+      expect(sales.sort()).toEqual(["1000.00", "1900.00"])
+    })
+
+    it("shows the advisor's share on the margin in the product form's profitability", async () => {
+      await setFigures({ costPrice: "750.00", chargesAmountHt: "50.00" })
+      const [product] = await db
+        .select({ id: products.id })
+        .from(products)
+        .where(like(products.sku, `${PREFIX}%`))
+      const res = await asAdmin("GET", `/api/admin/products/${product?.id}`)
+      // 1 000 − 750 − 50 = 200 ; 10 % of it = 20 ; 200 − 20 = 180.
+      expect(res.json().data.profitability).toMatchObject({ payoutHt: 20, marginHt: 180 })
+    })
+
+    // The shop sells an artist's prints on his behalf: his share stays on the price.
+    it("leaves an artist's share on the selling price", async () => {
+      await setFigures({ costPrice: "750.00", chargesAmountHt: "50.00" })
+      await db.update(beneficiaries).set({ kind: "artist" }).where(eq(beneficiaries.id, beneficiaryId))
+      try {
+        const id = await placeOrder(1000)
+        expect(await payoutsOf(id)).toMatchObject([{ baseHt: "1000.00", amountHt: "100.00" }])
+      } finally {
+        await db.update(beneficiaries).set({ kind: "advisor" }).where(eq(beneficiaries.id, beneficiaryId))
+      }
     })
   })
 

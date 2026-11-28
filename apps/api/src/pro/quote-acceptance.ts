@@ -26,6 +26,7 @@ import {
   quoteRequests,
   users,
 } from "../db/schema.js"
+import { recordOrderFinancials } from "../margins/record.js"
 import {
   ADDRESS_FIELDS,
   decrementVariantStock,
@@ -34,7 +35,6 @@ import {
   toSnapshot,
 } from "../orders/placement.js"
 import { BILLING_ADDRESS_COLUMNS, completeBillingAddress } from "../organisations/service.js"
-import { createPayoutsForOrder } from "../payouts/service.js"
 import { isQuoteExpired } from "./quotes.js"
 
 const REGULATED = new Set(["A", "B", "C"])
@@ -224,7 +224,7 @@ export async function acceptQuote(acceptance: Acceptance): Promise<{ orderId: st
       .returning({ id: orders.id })
     if (!order) throw new Error("order insert returned no row")
 
-    await createPayoutsForOrder(order.id, itemsJson, tx)
+    await recordOrderFinancials(order.id, itemsJson, tx)
     await decrementVariantStock(tx, lines, userId)
     await insertPaymentBuckets(tx, order.id, split)
 

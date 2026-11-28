@@ -1,4 +1,10 @@
-import { computePayoutHt, refundFactorFor } from "@armurier/shared"
+import {
+  advisorBaseHt,
+  computePayoutHt,
+  type FrozenLineCost,
+  PAID_PAYMENT_STATUSES,
+  refundFactorFor,
+} from "@armurier/shared"
 import { and, eq, inArray, sql } from "drizzle-orm"
 import { db } from "../db/client.js"
 import {
@@ -12,21 +18,14 @@ import {
   productVariants,
   refunds,
 } from "../db/schema.js"
+import type { FrozenCosts, SoldLine } from "../margins/freeze.js"
 
 type DbExecutor = Parameters<Parameters<typeof db.transaction>[0]>[0] | typeof db
-
-/** One order line, as it lives in the `orders.items_json` snapshot. */
-interface SnapshotLine {
-  variantId?: string
-  printId?: string
-  qty: number
-  priceHt: number
-  name: string
-}
 
 interface ResolvedShare {
   beneficiaryId: string
   sharePct: number
+  kind: "artist" | "advisor"
 }
 
 /**
@@ -39,11 +38,12 @@ interface ResolvedShare {
  * An artwork's beneficiary is not stored on the artwork: it is the beneficiary
  * of its ARTIST. Only the rate can be renegotiated piece by piece.
  */
-async function resolveShare(line: SnapshotLine, tx: DbExecutor): Promise<ResolvedShare | null> {
+async function resolveShare(line: SoldLine, tx: DbExecutor): Promise<ResolvedShare | null> {
   if (line.printId) {
     const [row] = await tx
       .select({
         beneficiaryId: artists.beneficiaryId,
+        kind: beneficiaries.kind,
         artworkSharePct: artworks.beneficiarySharePct,
         defaultSharePct: beneficiaries.defaultSharePct,
       })
@@ -56,6 +56,7 @@ async function resolveShare(line: SnapshotLine, tx: DbExecutor): Promise<Resolve
     if (!row?.beneficiaryId) return null
     return {
       beneficiaryId: row.beneficiaryId,
+      kind: row.kind,
       sharePct: Number(row.artworkSharePct ?? row.defaultSharePct),
     }
   }
@@ -64,6 +65,7 @@ async function resolveShare(line: SnapshotLine, tx: DbExecutor): Promise<Resolve
     const [row] = await tx
       .select({
         beneficiaryId: products.beneficiaryId,
+        kind: beneficiaries.kind,
         productSharePct: products.beneficiarySharePct,
         defaultSharePct: beneficiaries.defaultSharePct,
       })
@@ -75,6 +77,7 @@ async function resolveShare(line: SnapshotLine, tx: DbExecutor): Promise<Resolve
     if (!row?.beneficiaryId) return null
     return {
       beneficiaryId: row.beneficiaryId,
+      kind: row.kind,
       sharePct: Number(row.productSharePct ?? row.defaultSharePct),
     }
   }
@@ -83,18 +86,34 @@ async function resolveShare(line: SnapshotLine, tx: DbExecutor): Promise<Resolve
 }
 
 /**
+ * What a share is computed on (Franck and Fred, 2026-11-28): the advisor is paid
+ * on the line's margin; the artist, whose prints the shop sells on his behalf,
+ * on the selling price.
+ */
+function shareBaseHt(share: ResolvedShare, line: SoldLine, cost: FrozenLineCost | undefined): number {
+  if (share.kind === "advisor") return cost ? advisorBaseHt(cost) : 0
+  return Math.round(line.priceHt * line.qty * 100) / 100
+}
+
+/**
  * Record what each beneficiary will be owed on a freshly placed order.
  *
  * Created as `pending`: the order is not paid yet, so nothing is due. A line
  * whose article has no beneficiary produces no row at all — an absent row is
- * clearer than a row worth zero.
+ * clearer than a row worth zero. So does an advisor's line of unknown cost: the
+ * metrics screen lists those sales.
  */
-export async function createPayoutsForOrder(orderId: string, lines: SnapshotLine[], tx: DbExecutor = db) {
-  for (const line of lines) {
+export async function createPayoutsForOrder(
+  orderId: string,
+  lines: SoldLine[],
+  costs: FrozenCosts,
+  tx: DbExecutor = db,
+) {
+  for (const [index, line] of lines.entries()) {
     const share = await resolveShare(line, tx)
     if (!share || share.sharePct <= 0) continue
 
-    const baseHt = Math.round(line.priceHt * line.qty * 100) / 100
+    const baseHt = shareBaseHt(share, line, costs[index])
     const amountHt = computePayoutHt(baseHt, share.sharePct)
     if (amountHt <= 0) continue
 
@@ -110,8 +129,6 @@ export async function createPayoutsForOrder(orderId: string, lines: SnapshotLine
     })
   }
 }
-
-const PAID_STATUSES = ["received", "reconciled", "partially_refunded"] as const
 
 /**
  * Bring an order's payouts in line with what actually happened to the money.
@@ -143,7 +160,7 @@ export async function settlePayoutsForOrder(orderId: string, tx: DbExecutor = db
 
   const factor = refundFactorFor(Number(order.totalTtc), Number(refunded))
   const payment = order.paymentStatus ?? ""
-  const isPaid = (PAID_STATUSES as readonly string[]).includes(payment)
+  const isPaid = PAID_PAYMENT_STATUSES.includes(payment)
   // ⚠️ A refunded or cancelled order is NOT "not paid yet": it was paid and then
   // undone. Sending it back to `pending` would put it in the queue of sales
   // still waiting for money that is never coming.

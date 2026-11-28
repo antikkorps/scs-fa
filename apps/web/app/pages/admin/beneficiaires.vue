@@ -15,7 +15,7 @@ const fields: AdminField[] = [
     createOnly: true,
     options: [
       { value: "artist", label: "Artiste (vente pour son compte)" },
-      { value: "advisor", label: "Conseil (commission sur la vente)" },
+      { value: "advisor", label: "Conseil (part de la marge)" },
     ],
   },
   {
@@ -53,7 +53,7 @@ const columns: AdminColumn[] = [
       new-label="Nouveau bénéficiaire"
       empty-label="Aucun bénéficiaire pour l'instant."
       endpoint="/admin/finance/beneficiaries"
-      intro="Les tiers rémunérés sur les ventes : l'artiste dont on vend les tirages pour son compte, et le conseil qui touche une commission sur les pièces vendues. « À venir » attend l'encaissement, « Dû » est exigible, « Versé » est parti."
+      intro="Les tiers rémunérés sur les ventes : l'artiste dont on vend les tirages pour son compte, et le conseil qui touche une part de la marge des pièces vendues. « À venir » attend l'encaissement, « Dû » est exigible, « Versé » est parti."
       :fields="fields"
       :columns="columns"
     />

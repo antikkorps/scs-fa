@@ -2039,7 +2039,7 @@ export const orderItems = pgTable(
 //   - **Sylvain** (artiste Gun Art) : le site vend **pour son compte**, il touche
 //     une part de chaque tirage vendu ;
 //   - **Florian** (conseil) : Fred et Steph achètent les armes de collection sur
-//     ses conseils et lui reversent une commission **sur la vente**.
+//     ses conseils et lui reversent une commission **sur la marge** (2026-11-28).
 // Un seul aujourd'hui de chaque côté, plusieurs possibles demain — d'où une
 // entité dédiée plutôt que deux champs taillés sur mesure.
 //
@@ -2092,6 +2092,38 @@ export const beneficiaryPayouts = pgTable(
     index("idx_payouts_order").on(t.orderId),
     foreignKey({ columns: [t.orderId], foreignColumns: [orders.id] }).onDelete("cascade"),
     foreignKey({ columns: [t.beneficiaryId], foreignColumns: [beneficiaries.id] }),
+  ],
+)
+
+/**
+ * What each sold line cost the shop, frozen when the order is placed: the
+ * advisor's share and Franck's commission are computed on the margin.
+ *
+ * ⚠️ Admin only. It is NOT in `orders.items_json`, which the customer reads on
+ * their order page: they must never see what the shop paid.
+ *
+ * Amounts are for the whole line, excl. VAT. `cost_ht` is null when nobody had
+ * entered the purchase price: the line then counts as no margin and the metrics
+ * screen lists it.
+ */
+export const orderLineCosts = pgTable(
+  "order_line_costs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id").notNull(),
+    variantId: uuid("variant_id"),
+    printId: uuid("print_id"),
+    label: varchar("label", { length: 255 }).notNull(),
+    qty: integer("qty").notNull(),
+    /** What the customer paid for the line, VIP discount taken off. */
+    saleHt: decimal("sale_ht", { precision: 10, scale: 2 }).notNull(),
+    costHt: decimal("cost_ht", { precision: 10, scale: 2 }),
+    chargesHt: decimal("charges_ht", { precision: 10, scale: 2 }).notNull(),
+    createdAt: timestamp("created_at").defaultNow(),
+  },
+  (t) => [
+    index("idx_order_line_costs_order").on(t.orderId),
+    foreignKey({ columns: [t.orderId], foreignColumns: [orders.id] }).onDelete("cascade"),
   ],
 )
 
