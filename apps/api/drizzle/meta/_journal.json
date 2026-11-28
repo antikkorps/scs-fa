@@ -407,6 +407,13 @@
       "when": 1795898229778,
       "tag": "0057_order_line_costs",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1795900697877,
+      "tag": "0058_cart_unique_variant",
+      "breakpoints": true
     }
   ]
 }

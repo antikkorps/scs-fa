@@ -320,6 +320,40 @@ describe("cart (/api/cart)", () => {
     expect(res.json().data.items[0].qty).toBe(3)
   })
 
+  // Two clicks racing used to pass the "already in the cart?" check together and
+  // insert two lines of one article, which the order then carried twice.
+  it("keeps one line per article when the same variant is added twice at once", async () => {
+    const add = async () =>
+      app.inject({
+        method: "POST",
+        url: "/api/cart/items",
+        headers: await authHeaders(),
+        payload: { variantId, qty: 1 },
+      })
+    const results = await Promise.all([add(), add()])
+    expect(results.map((res) => res.statusCode)).toEqual([201, 201])
+
+    const rows = await db.select().from(cartItems).where(eq(cartItems.variantId, variantId))
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.qty).toBe(2)
+  })
+
+  it("refuses a second line of the same article for one customer, in the database itself", async () => {
+    await app.inject({
+      method: "POST",
+      url: "/api/cart/items",
+      headers: await authHeaders(),
+      payload: { variantId, qty: 1 },
+    })
+    const [row] = await db.select().from(cartItems).where(eq(cartItems.variantId, variantId))
+    const duplicate = db
+      .insert(cartItems)
+      .values({ userId: row?.userId as string, variantId, qty: 1, priceHtAtTime: row?.priceHtAtTime as string })
+    await expect(duplicate).rejects.toMatchObject({
+      cause: { code: "23505", constraint: "uq_cart_user_variant" },
+    })
+  })
+
   it("rejects adding more than the available stock", async () => {
     const res = await app.inject({
       method: "POST",
