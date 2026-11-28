@@ -1,5 +1,5 @@
 import { cartItemSchema, updateCartItemSchema, uuidParamSchema } from "@armurier/shared"
-import { and, eq } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { releasePrintFromCart, reservePrintForCart } from "../artworks/reservation.js"
 import { authenticate } from "../auth/authenticate.js"
@@ -98,16 +98,15 @@ export const cartRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
 
-      if (existing) {
-        await db.update(cartItems).set({ qty: newQty, updatedAt: new Date() }).where(eq(cartItems.id, existing.id))
-      } else {
-        await db.insert(cartItems).values({
-          userId,
-          variantId,
-          qty,
-          priceHtAtTime: unitPriceHt.toFixed(2),
+      // One statement, so two clicks racing add up on one line (uq_cart_user_variant)
+      // instead of both inserting.
+      await db
+        .insert(cartItems)
+        .values({ userId, variantId, qty, priceHtAtTime: unitPriceHt.toFixed(2) })
+        .onConflictDoUpdate({
+          target: [cartItems.userId, cartItems.variantId],
+          set: { qty: sql`${cartItems.qty} + excluded.qty`, updatedAt: new Date() },
         })
-      }
 
       const cart = await loadCart(userId)
       return reply.code(201).send({ data: cart })

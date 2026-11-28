@@ -1666,6 +1666,9 @@ export const cartItems = pgTable(
   },
   (t) => [
      index("idx_cart_user").on(t.userId),
+     // One line per article: adding it again raises the quantity. Without it, two
+     // clicks racing could insert two lines that the order then carried twice.
+     uniqueIndex("uq_cart_user_variant").on(t.userId, t.variantId),
      foreignKey({
       columns: [t.userId],
       foreignColumns: [users.id],
