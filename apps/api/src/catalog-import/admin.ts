@@ -10,7 +10,7 @@ import { db } from "../db/client.js"
 import { catalogImportImages, catalogImports, products, suppliers } from "../db/schema.js"
 import { env } from "../env.js"
 import { validationError } from "../http.js"
-import { exportableSuppliers, exportCatalogCsv, exportCatalogWorkbook } from "./export.js"
+import { exportableSuppliers, exportCatalogWorkbook } from "./export.js"
 import { drainCatalogImages, imageQueueStats } from "./images.js"
 import {
   commitCatalogImport,
@@ -94,24 +94,13 @@ const ARCHIVE_PREVIEW_LIMIT = 500
 
 const exportQuerySchema = z.object({
   supplierId: z.uuid().optional(),
-  // Story 12.16d: CSV for those who work in CSV; the workbook keeps the drop-downs.
-  format: z.enum(["xlsx", "csv"]).default("xlsx"),
+  // Story 12.16l: the workbook only. A CSV opened in Excel loses the leading
+  // zeros of the references and mangles the EANs; a stray `format` is refused
+  // rather than silently answered with a workbook.
+  format: z.literal("xlsx").optional(),
 })
 
-const EXPORT_FORMATS = {
-  xlsx: { contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", write: workbookFile },
-  csv: { contentType: "text/csv; charset=utf-8", write: csvFile },
-} as const
-
-async function workbookFile(supplierId?: string) {
-  const { workbook, rows } = await exportCatalogWorkbook({ supplierId })
-  return { file: workbook, rows }
-}
-
-async function csvFile(supplierId?: string) {
-  const { csv, rows } = await exportCatalogCsv({ supplierId })
-  return { file: csv, rows }
-}
+const WORKBOOK_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 /** Public shape of a plan row — internal resolution details stay server-side. */
 function reportRow(row: ImportPlan["rows"][number]) {
@@ -197,22 +186,21 @@ export const adminCatalogImportRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get("/export", async (request, reply) => {
     const query = exportQuerySchema.safeParse(request.query)
     if (!query.success) return reply.code(400).send(validationError(query.error.issues))
-    const { supplierId, format } = query.data
+    const { supplierId } = query.data
     let label = ""
     if (supplierId) {
       const [supplier] = await db.select({ name: suppliers.name }).from(suppliers).where(eq(suppliers.id, supplierId))
       if (!supplier) return reply.code(404).send({ error: "NotFound", message: "Supplier not found" })
       label = `${slugify(supplier.name, 40)}-`
     }
-    const { contentType, write } = EXPORT_FORMATS[format]
-    const { file, rows } = await write(supplierId)
+    const { workbook, rows } = await exportCatalogWorkbook({ supplierId })
     const date = new Date().toISOString().slice(0, 10)
     return reply
-      .header("content-type", contentType)
-      .header("content-disposition", `attachment; filename="catalogue-${label}${date}.${format}"`)
+      .header("content-type", WORKBOOK_TYPE)
+      .header("content-disposition", `attachment; filename="catalogue-${label}${date}.xlsx"`)
       .header("x-catalogue-rows", String(rows))
       .header("cache-control", "no-store")
-      .send(file)
+      .send(workbook)
   })
 
   /** GET /suppliers — suppliers with products to export, for the per-supplier export. */
