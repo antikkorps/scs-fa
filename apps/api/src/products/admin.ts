@@ -252,6 +252,9 @@ export const adminProductRoutes: FastifyPluginAsync = async (fastify) => {
         categoryName: productCategories.name,
         legalCategory: legalCategories.category,
         supplierName: suppliers.name,
+        // Story 12.16m: the list is searched by these too.
+        brand: products.brand,
+        supplierSku: products.supplierSku,
         variantCount: sql<number>`(select count(*)::int from ${productVariants} where ${productVariants.productId} = ${products.id})`,
       })
       .from(products)

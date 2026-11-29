@@ -7,12 +7,7 @@
 // collection pieces stay out — they have their own screens.
 
 import { slugify } from "@armurier/shared"
-import {
-  type CatalogSheetLists,
-  type CatalogSheetRow,
-  catalogSheetCsv,
-  writeCatalogWorkbook,
-} from "@armurier/shared/spreadsheet"
+import { type CatalogSheetLists, type CatalogSheetRow, writeCatalogWorkbook } from "@armurier/shared/spreadsheet"
 import { and, asc, eq, isNull, sql } from "drizzle-orm"
 import { db } from "../db/client.js"
 import {
@@ -262,15 +257,10 @@ interface ExportOptions {
  * looked for across EVERY supplier: the point is to see, in a BGM file, that
  * Cor Caroli sells the same thing.
  */
-async function catalogExportRows(options: ExportOptions) {
+export async function exportCatalogWorkbook(options: ExportOptions = {}): Promise<{ workbook: Buffer; rows: number }> {
   const all = await loadExportRows()
   const rows = options.supplierId ? all.filter((row) => row.supplierId === options.supplierId) : all
   const duplicates = findPossibleDuplicates(all)
-  return { rows, duplicates, sheetRows: rows.map((row) => toSheetRow(row, duplicates)) }
-}
-
-export async function exportCatalogWorkbook(options: ExportOptions = {}): Promise<{ workbook: Buffer; rows: number }> {
-  const { rows, duplicates, sheetRows } = await catalogExportRows(options)
   const supplierList = await declaredSuppliers()
   const chosen = supplierList.find((supplier) => supplier.id === options.supplierId)
   const flagged = rows.filter((row) => duplicates.has(row.id)).length
@@ -278,15 +268,9 @@ export async function exportCatalogWorkbook(options: ExportOptions = {}): Promis
   const workbook = await writeCatalogWorkbook({
     creator: "SCS Firearms — export du catalogue",
     sheetName: "Catalogue",
-    rows: sheetRows,
+    rows: rows.map((row) => toSheetRow(row, duplicates)),
     lists: await sheetLists(supplierList),
     readme: [...README, "", ...exportSummary(rows.length, flagged, manual, chosen?.name)],
   })
   return { workbook, rows: rows.length }
-}
-
-/** Story 12.16d — the same rows as CSV: no drop-downs and no read-me, which a CSV cannot hold. */
-export async function exportCatalogCsv(options: ExportOptions = {}): Promise<{ csv: Buffer; rows: number }> {
-  const { rows, sheetRows } = await catalogExportRows(options)
-  return { csv: Buffer.from(catalogSheetCsv(sheetRows), "utf8"), rows: rows.length }
 }

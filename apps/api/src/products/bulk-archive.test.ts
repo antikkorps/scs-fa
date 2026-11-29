@@ -115,13 +115,17 @@ describe("archiving products in bulk", () => {
     expect(row?.archivedAt).toBeNull()
   })
 
-  it("lists each product's supplier, so the list can be narrowed to one", async () => {
+  // Story 12.16m: the list is searched by brand and supplier reference too.
+  it("lists each product's supplier, brand and supplier reference, so the list can be narrowed and searched", async () => {
     const id = await createProduct("Fourni")
     const [supplier] = await db.insert(suppliers).values({ name: SUPPLIER }).returning({ id: suppliers.id })
-    await db.update(products).set({ supplierId: supplier?.id }).where(eq(products.id, id))
+    await db
+      .update(products)
+      .set({ supplierId: supplier?.id, brand: "Beretta", supplierSku: "BGM-00123" })
+      .where(eq(products.id, id))
 
     const listed = (await asAdmin("GET", BASE)).json().data.find((item: { id: string }) => item.id === id)
 
-    expect(listed).toMatchObject({ supplierName: SUPPLIER })
+    expect(listed).toMatchObject({ supplierName: SUPPLIER, brand: "Beretta", supplierSku: "BGM-00123" })
   })
 })
