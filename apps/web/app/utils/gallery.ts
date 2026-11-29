@@ -1,6 +1,9 @@
 // Story 12.16o — the photos a product page shows, main one first.
 import type { ProductImage } from "~/types/product"
-import { artworkImage, CARD_GEOMETRY, type ImageSource } from "./format"
+import { artworkImage, type ImageSource } from "./format"
+
+/** Story 12.16p: the product page frames its photos in 4/3, whole (no crop). */
+export const PRODUCT_FRAME = { width: 1200, height: 900 } as const
 
 export interface GalleryPhoto {
   image: ImageSource
@@ -22,7 +25,7 @@ interface PhotographedProduct {
  */
 export function galleryPhotos(product: PhotographedProduct): GalleryPhoto[] {
   if (product.images.length === 0) {
-    const { width, height } = CARD_GEOMETRY
+    const { width, height } = PRODUCT_FRAME
     return [
       { image: artworkImage(product.featuredImageUrl, product.slug, width, height), alt: product.name, width, height },
     ]

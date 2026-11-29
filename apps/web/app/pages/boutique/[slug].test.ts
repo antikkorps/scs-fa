@@ -1,7 +1,7 @@
 // @vitest-environment nuxt
 import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime"
 import { flushPromises } from "@vue/test-utils"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { computed, ref } from "vue"
 import type { ProductImage } from "~/types/product"
 import ProductPage from "./[slug].vue"
@@ -57,11 +57,18 @@ mockNuxtImport("useLaunch", () => () => ({ salesOpen: ref(launch.salesOpen), rec
 mockNuxtImport("useProAccess", () => () => ({ isApprovedPro: computed(() => false), load: vi.fn() }))
 mockNuxtImport("navigateTo", () => navigateToMock)
 
+// Each page's head (its JSON-LD) stays in the document until it is unmounted.
+const pages: Array<{ unmount: () => void }> = []
 const mounted = async (route = "/boutique/carabine-22") => {
   const wrapper = await mountSuspended(ProductPage, { route })
+  pages.push(wrapper)
   await flushPromises()
   return wrapper
 }
+
+afterEach(() => {
+  for (const page of pages.splice(0)) page.unmount()
+})
 
 const variantButton = (wrapper: Awaited<ReturnType<typeof mounted>>, label: string) =>
   wrapper.findAll("button.variants__opt").find((button) => button.text() === label)
@@ -118,16 +125,71 @@ describe("boutique/[slug].vue — back from the login", () => {
   })
 })
 
-// UX audit 2026-11-01 (I7): at 375 px the purchase came after the whole text,
-// and the box of purchase conditions was titled like the site's legal notice.
-describe("boutique/[slug].vue — page order", () => {
-  it("puts the purchase right after the price and the variants, then the rules, then the text", async () => {
+// Story 12.16p: the product fits one screen, the rest comes below it.
+describe("boutique/[slug].vue — one screen, then the rest", () => {
+  // True when every selector's element comes after the previous one in the document.
+  const inOrder = (wrapper: Awaited<ReturnType<typeof mounted>>, selectors: string[]) =>
+    selectors.slice(1).every((selector, index) => {
+      const previous = wrapper.find(selectors[index] as string).element
+      const next = wrapper.find(selector).element
+      return Boolean(previous.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+  it("keeps in the buy box the title, the price, the variants and the purchase, in that order", async () => {
     const wrapper = await mounted()
     const blocks = wrapper.findAll(".detail__info > *").map((block) => block.classes())
     const position = (name: string) => blocks.findIndex((classes) => classes.includes(name))
+    expect(position("detail__title")).toBeLessThan(position("detail__price"))
+    expect(position("detail__price")).toBeLessThan(position("variants"))
     expect(position("variants")).toBeLessThan(position("detail__cta"))
-    expect(position("detail__cta")).toBeLessThan(position("legal"))
-    expect(position("legal")).toBeLessThan(position("detail__desc"))
+  })
+
+  it("reads the title and the purchase before the photos (keyboard, screen readers)", async () => {
+    const wrapper = await mounted()
+    expect(inOrder(wrapper, ["h1", ".detail__cta", ".gallery"])).toBe(true)
+  })
+
+  it("moves the text, the rules and the tags under the product", async () => {
+    product.tags = [{ slug: "occasion", name: "Occasion" }] as never
+    try {
+      const wrapper = await mounted()
+      const info = wrapper.find(".detail__info")
+      for (const selector of [".desc", "#reglementation", ".detail__taglinks"]) {
+        expect(info.find(selector).exists()).toBe(false)
+      }
+      expect(inOrder(wrapper, [".detail__grid", ".desc", "#reglementation", ".detail__taglinks"])).toBe(true)
+    } finally {
+      product.tags = []
+    }
+  })
+
+  it("points from the purchase to the rules, in one line", async () => {
+    const wrapper = await mounted()
+    const link = wrapper.find(".detail__info a.detail__rules")
+    expect(link.attributes("href")).toBe("#reglementation")
+    expect(link.text()).toContain("Catégorie C · 18 ans · pièces requises")
+  })
+
+  it("offers the stock alert under the product, reached from the purchase", async () => {
+    const wrapper = await mounted()
+    await variantButton(wrapper, "Camo")?.trigger("click")
+    expect(wrapper.find(".detail__cta a.detail__notify").attributes("href")).toBe("#alerte")
+    expect(wrapper.find(".detail__info .detail__news").exists()).toBe(false)
+    expect(wrapper.find("#alerte .detail__news").exists()).toBe(true)
+  })
+
+  it("offers no stock alert for an article in stock", async () => {
+    const wrapper = await mounted()
+    expect(wrapper.find("a.detail__notify").exists()).toBe(false)
+    expect(wrapper.find("#alerte").exists()).toBe(false)
+  })
+
+  it("offers no stock alert before the opening, when nothing is sold", async () => {
+    launch.salesOpen = false
+    const wrapper = await mounted()
+    await variantButton(wrapper, "Camo")?.trigger("click")
+    expect(wrapper.find("a.detail__notify").exists()).toBe(false)
+    expect(wrapper.find("#alerte").exists()).toBe(false)
   })
 
   it("titles the box of purchase conditions « Réglementation »", async () => {
