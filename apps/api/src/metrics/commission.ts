@@ -35,6 +35,7 @@ const loadLines = (paid: SQL | undefined) =>
       saleHt: orderLineCosts.saleHt,
       costHt: orderLineCosts.costHt,
       chargesHt: orderLineCosts.chargesHt,
+      afterSalesHt: orderLineCosts.afterSalesHt,
     })
     .from(orderLineCosts)
     .innerJoin(orders, eq(orders.id, orderLineCosts.orderId))
@@ -88,13 +89,21 @@ function marginLines(lines: Line[], payouts: Payout[], factors: Map<string, numb
   const groups = new Map<string, MarginLine>()
   for (const line of lines) {
     const refundFactor = factors.get(line.orderId) ?? 0
-    const group = groups.get(groupKey(line)) ?? { saleHt: 0, costHt: 0, chargesHt: 0, payoutsHt: 0, refundFactor }
+    const group = groups.get(groupKey(line)) ?? {
+      saleHt: 0,
+      costHt: 0,
+      chargesHt: 0,
+      afterSalesHt: 0,
+      payoutsHt: 0,
+      refundFactor,
+    }
     const costHt = line.costHt === null || group.costHt === null ? null : group.costHt + Number(line.costHt)
     groups.set(groupKey(line), {
       ...group,
       saleHt: group.saleHt + Number(line.saleHt),
       costHt,
       chargesHt: group.chargesHt + Number(line.chargesHt),
+      afterSalesHt: group.afterSalesHt + Number(line.afterSalesHt),
     })
   }
   for (const payout of payouts) {

@@ -34,6 +34,10 @@ defineProps<{
         <dd>{{ formatEuros(profitability.chargesHt) }}</dd>
       </div>
       <div>
+        <dt>− Provision SAV</dt>
+        <dd>{{ formatEuros(profitability.afterSalesHt) }}</dd>
+      </div>
+      <div>
         <dt>− Reversement<span v-if="beneficiaryName"> ({{ beneficiaryName }})</span></dt>
         <dd>{{ formatEuros(profitability.payoutHt) }}</dd>
       </div>

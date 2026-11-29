@@ -23,6 +23,8 @@ export default defineConfig({
       // Stripe is mocked in tests; these just satisfy env validation
       STRIPE_SECRET_KEY: "sk_test_dummy",
       STRIPE_WEBHOOK_SECRET: "whsec_test_dummy",
+      // Round figures in the payout and metrics tests; the provision's own tests set it.
+      AFTER_SALES_PROVISION_PCT: "0",
       // Delivery reports (story 12.7c): the provider whose payloads the webhook
       // tests speak, and the shared secret it presents
       EMAIL_PROVIDER: "mailjet",

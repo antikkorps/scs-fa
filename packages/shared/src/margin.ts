@@ -15,6 +15,8 @@ export interface FrozenLineCost {
   /** Null when nobody had entered what the piece was bought for. */
   costHt: number | null
   chargesHt: number
+  /** The after-sales provision taken on the line (Fred, 2026-11-29). */
+  afterSalesHt: number
 }
 
 export interface ArticleCharges {
@@ -30,10 +32,10 @@ export function lineChargesHt(saleHt: number, qty: number, charges: ArticleCharg
   return resolveChargesHt(saleHt, { priceHt: saleHt, ...charges, chargesAmountHt: null })
 }
 
-/** Sale − cost − charges; null while the cost is unknown. Negative on a loss. */
+/** Sale − cost − charges − after-sales provision; null while the cost is unknown. Negative on a loss. */
 export function grossMarginHt(line: FrozenLineCost): number | null {
   if (line.costHt === null) return null
-  return round2(line.saleHt - line.costHt - line.chargesHt)
+  return round2(line.saleHt - line.costHt - line.chargesHt - line.afterSalesHt)
 }
 
 /** What the advisor's share is computed on: the margin, never below zero. */
