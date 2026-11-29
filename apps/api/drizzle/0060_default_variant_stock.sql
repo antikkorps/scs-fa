@@ -44,7 +44,7 @@ END;
 $$;
 --> statement-breakpoint
 CREATE TRIGGER "product_variants_stock_sum"
-AFTER INSERT OR DELETE OR UPDATE OF "stock_qty", "product_id" ON "product_variants"
+AFTER INSERT OR DELETE OR UPDATE OF "stock_qty" ON "product_variants"
 FOR EACH ROW EXECUTE FUNCTION "product_stock_from_variants"();
 --> statement-breakpoint
 

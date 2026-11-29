@@ -965,10 +965,8 @@ async function seedArmurerie() {
           .returning({ id: products.id })
       )[0]
       newProducts++
-    } else {
-      // Existing product (seeded in 10.2 without variants): sync its stock to the variant total.
-      await db.update(products).set({ stockQty: totalStock }).where(eq(products.id, product.id))
     }
+    // An existing product's stock follows its variants: the database keeps the sum (12.16s).
     if (!product) continue
 
     // Ensure each variant exists (idempotent on skuVariant).

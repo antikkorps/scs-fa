@@ -233,7 +233,8 @@ async function save() {
         method: "PATCH",
         body: payload(),
       })
-      form.variants = res.data.variants
+      form.variants = namedVariants(res.data.variants)
+      form.stockQty = res.data.stockQty ?? 0
       form.tagSlugs = res.data.tagSlugs
       profitability.value = res.data.profitability ?? null
       beneficiaryName.value = res.data.beneficiaryName ?? null

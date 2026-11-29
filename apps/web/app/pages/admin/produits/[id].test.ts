@@ -250,8 +250,8 @@ describe("admin product form (story 7.5a)", () => {
   describe("the stock", () => {
     const STANDARD = { id: "v0", skuVariant: "ARM-1-STD", finition: "Standard", munition: null, couleur: null }
     const withVariants = (variants: object[], stockQty: number) => {
-      apiMock.mockImplementation((url: string, options?: object) =>
-        String(url).endsWith("/admin/products/p1") && !options
+      apiMock.mockImplementation((url: string) =>
+        String(url).endsWith("/admin/products/p1")
           ? Promise.resolve({ data: { ...DETAIL, stockQty, variants } })
           : routeApi(url),
       )
@@ -277,6 +277,15 @@ describe("admin product form (story 7.5a)", () => {
       await wrapper.find(".btn-primary").trigger("click")
       await flushPromises()
       expect(patchBody()).toMatchObject({ stockQty: 12, variants: [] })
+    })
+
+    it("still shows it as the product's stock once saved", async () => {
+      withVariants([{ ...STANDARD, priceDeltaHt: 0, stockQty: 7 }], 7)
+      const wrapper = await mountEdit()
+      await wrapper.find(".btn-primary").trigger("click")
+      await flushPromises()
+      expect(wrapper.findAll(".variant")).toHaveLength(0)
+      expect(wrapper.find('input[name="stockQty"]').exists()).toBe(true)
     })
 
     it("adds up the named variants, set one by one", async () => {
