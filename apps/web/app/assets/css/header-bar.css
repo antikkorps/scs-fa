@@ -7,6 +7,7 @@
   backdrop-filter: saturate(150%) blur(12px);
   border-bottom: 1px solid var(--ink-line);
 }
+/* Heights mirrored by --header-h in tokens.css (68px, then 68 + 50 + the 1px border): change both. */
 .hdr__bar {
   display: flex;
   align-items: center;

@@ -74,7 +74,7 @@ function onTouchEnd(event: TouchEvent) {
       <ResponsiveImage
         v-if="current"
         :image="current.image"
-        :sizes="IMAGE_SIZES.detail"
+        :sizes="IMAGE_SIZES.product"
         :alt="current.alt"
         :width="current.width"
         :height="current.height"
@@ -126,8 +126,12 @@ function onTouchEnd(event: TouchEvent) {
   /* Horizontal drags are our swipe; vertical ones still scroll the page. */
   touch-action: pan-y;
   display: block;
-  width: 100%;
-  aspect-ratio: 4 / 5;
+  /* Story 12.16p: a 4/3 frame bounded by the screen, so the product and its
+     purchase fit without scrolling; the photo is shown whole, never cropped. */
+  aspect-ratio: 4 / 3;
+  /* Narrowed rather than height-capped, so the frame stays 4/3 on any screen. */
+  width: min(100%, calc(45svh * 4 / 3));
+  margin-inline: auto;
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--ink-line);
@@ -139,7 +143,7 @@ function onTouchEnd(event: TouchEvent) {
 .gallery__main :deep(img) {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 .gallery__zoomhint {
   position: absolute;
@@ -206,8 +210,19 @@ function onTouchEnd(event: TouchEvent) {
   opacity: 1;
   border-color: var(--brass);
 }
+/* Short phones: a smaller photo keeps the cart button on the first screen. */
+@media (max-width: 979px) and (max-height: 700px) {
+  .gallery__main {
+    width: min(100%, calc(36svh * 4 / 3));
+  }
+}
 /* Wide screens browse by thumbnails; phones swipe and read the counter. */
 @media (min-width: 980px) {
+  .gallery__main {
+    /* What the header, the breadcrumbs and the thumbnail strip leave of the screen. */
+    width: min(100%, calc((100svh - var(--header-h) - 11rem) * 4 / 3));
+    margin-inline: 0;
+  }
   .gallery__thumbs {
     display: flex;
   }
