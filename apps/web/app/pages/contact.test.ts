@@ -34,6 +34,21 @@ describe("contact.vue (audit 2026-11-01, I8)", () => {
     expect(wrapper.find("form textarea[name='message']").exists()).toBe(true)
   })
 
+  // Story 12.16j: they cannot always answer the phone; the visitor picks a time to be called back.
+  it("offers the booking page when the shop has one", async () => {
+    identity.value = { ...EMPTY_SHOP_IDENTITY, bookingUrl: "https://cal.eu/scs-firearms" }
+    const wrapper = await mountSuspended(Contact, { route: "/contact" })
+    const link = wrapper.find("a[href='https://cal.eu/scs-firearms']")
+    expect(link.text()).toMatch(/rendez-vous/i)
+    expect(wrapper.find(".booking-block").text()).toMatch(/rappel/)
+  })
+
+  it("says nothing of a booking page the shop has not set", async () => {
+    identity.value = { ...EMPTY_SHOP_IDENTITY, email: "contact@scs-firearms.fr" }
+    const wrapper = await mountSuspended(Contact, { route: "/contact" })
+    expect(wrapper.find(".booking-block").exists()).toBe(false)
+  })
+
   it("says the details are coming rather than showing empty lines", async () => {
     identity.value = { ...EMPTY_SHOP_IDENTITY }
     const wrapper = await mountSuspended(Contact, { route: "/contact" })

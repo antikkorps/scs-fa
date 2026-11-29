@@ -428,6 +428,13 @@
       "when": 1795965832209,
       "tag": "0060_default_variant_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1795969914645,
+      "tag": "0061_shop_booking_url",
+      "breakpoints": true
     }
   ]
 }

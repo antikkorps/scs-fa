@@ -18,6 +18,7 @@ const complete = {
   mediatorUrl: "https://www.mediateur.example",
   contactHours: "Du mardi au samedi, 9 h – 18 h",
   contactNote: "Retrait en boutique sur rendez-vous.",
+  bookingUrl: "https://cal.eu/scs-firearms",
 }
 
 describe("the shop's identity (audit 2026-11-01, I8)", () => {
@@ -50,6 +51,22 @@ describe("the shop's identity (audit 2026-11-01, I8)", () => {
     const { contactHours: _dropped, ...partial } = complete
     expect(shopIdentitySchema.safeParse(partial).success).toBe(false)
     expect(shopIdentitySchema.safeParse({ ...complete, isAdmin: true }).success).toBe(false)
+  })
+})
+
+// Story 12.16j: the shop's booking page (Cal.com), linked from the contact page and the product pages.
+describe("the booking page address", () => {
+  it("is an https address, and blank means none", () => {
+    expect(shopIdentitySchema.parse({ ...complete, bookingUrl: "  " }).bookingUrl).toBeNull()
+    expect(shopIdentitySchema.safeParse({ ...complete, bookingUrl: "http://cal.eu/scs" }).success).toBe(false)
+    expect(shopIdentitySchema.safeParse({ ...complete, bookingUrl: "javascript:alert(1)" }).success).toBe(false)
+    // Starts with https:// but is no address: it would break every product page.
+    expect(shopIdentitySchema.safeParse({ ...complete, bookingUrl: "https://[x" }).success).toBe(false)
+  })
+
+  it("starts empty, and is not a legal fact to supply", () => {
+    expect(EMPTY_SHOP_IDENTITY.bookingUrl).toBeNull()
+    expect(missingLegalFacts({ ...complete, bookingUrl: null })).toEqual([])
   })
 })
 

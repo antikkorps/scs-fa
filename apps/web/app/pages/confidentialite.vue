@@ -213,6 +213,11 @@ usePageSeo({
         indique si un e-mail a bien été remis ou refusé par votre messagerie ;
       </li>
       <li><strong>La Poste (Colissimo) et Mondial Relay</strong> — livraison de vos colis : nom et adresse de livraison.</li>
+      <!-- Story 12.16j: named only while the site links to the booking page. -->
+      <li v-if="identity.bookingUrl">
+        <strong>Cal.com</strong> — prise de rendez-vous en ligne, si vous l'utilisez pour être rappelé : nom, e-mail,
+        numéro de téléphone et objet du rendez-vous.
+      </li>
     </ul>
     <p>
       Certains de ces prestataires peuvent traiter des données hors de l'Union européenne. Ces transferts sont alors

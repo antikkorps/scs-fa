@@ -1838,6 +1838,8 @@ export const shopIdentity = pgTable(
     mediatorUrl: varchar("mediator_url", { length: 500 }),
     contactHours: varchar("contact_hours", { length: 300 }),
     contactNote: varchar("contact_note", { length: 500 }),
+    /** Story 12.16j: the booking page (Cal.com); null hides every « Parlons-en » link. */
+    bookingUrl: varchar("booking_url", { length: 500 }),
     updatedAt: timestamp("updated_at").defaultNow(),
   },
   () => [check("chk_shop_identity_singleton", sql`id = 1`)],
