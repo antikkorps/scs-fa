@@ -62,6 +62,12 @@ const GROUPS: { title: string; fields: Field[] }[] = [
         help: "Par exemple « Retrait en boutique sur rendez-vous ».",
         multiline: true,
       },
+      {
+        key: "bookingUrl",
+        label: "Page de prise de rendez-vous (Cal.com)",
+        type: "url",
+        help: "Adresse commençant par https://. Elle ajoute « Parlons-en » sur la page Contact et sur les fiches produit ; vide, rien ne s'affiche.",
+      },
     ],
   },
 ]

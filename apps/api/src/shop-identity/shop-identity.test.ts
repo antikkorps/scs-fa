@@ -18,6 +18,8 @@ const filled: ShopIdentity = {
   phone: "04 78 00 00 00",
   address: "3 quai du Stand, 69002 Lyon",
   contactHours: "Du mardi au samedi, 9 h – 18 h",
+  // Story 12.16j: served with the rest, for the contact page and the product pages.
+  bookingUrl: "https://cal.eu/scs-firearms",
 }
 
 describe("the shop's identity record (audit 2026-11-01, I8)", () => {

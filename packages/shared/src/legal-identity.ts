@@ -44,6 +44,11 @@ export interface ShopIdentity extends LegalIdentity {
   contactHours: string | null
   /** A line for visitors ("Retrait en boutique sur rendez-vous"). */
   contactNote: string | null
+  /**
+   * Story 12.16j: the shop's booking page (Cal.com), for a visitor to pick a
+   * time to be called back. A plain link: nothing shows while it is empty.
+   */
+  bookingUrl: string | null
 }
 
 /** The legal facts, in the order the admin screen lists them. */
@@ -69,6 +74,7 @@ export const EMPTY_SHOP_IDENTITY: ShopIdentity = {
   ...(Object.fromEntries(LEGAL_FACT_KEYS.map((key) => [key, null])) as Record<keyof LegalIdentity, null>),
   contactHours: null,
   contactNote: null,
+  bookingUrl: null,
 }
 
 /** The legal facts still to be supplied — empty once the client has given them all. */
@@ -121,6 +127,14 @@ export const shopIdentitySchema = z
     ),
     contactHours: text(300),
     contactNote: text(500),
+    // https only, and a real address: it becomes a link on every product page.
+    bookingUrl: optional(
+      z
+        .string()
+        .max(500)
+        .regex(/^https:\/\/\S+$/, "An https address")
+        .refine(URL.canParse, "An https address"),
+    ),
   })
   .strict()
 

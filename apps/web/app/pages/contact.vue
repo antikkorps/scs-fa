@@ -49,11 +49,35 @@ const hasDetails = computed(() =>
 
     <p v-if="identity.contactNote" class="contact__note">{{ identity.contactNote }}</p>
 
+    <!-- Story 12.16j: the shop cannot always answer the phone; the visitor picks a time to be called back. -->
+    <section v-if="identity.bookingUrl" class="booking-block" aria-labelledby="booking-h">
+      <h2 id="booking-h" class="booking-block__title">Parlons-en ensemble</h2>
+      <p>Vous avez un projet ? Choisissez le moment qui vous arrange : nous vous rappelons.</p>
+      <a :href="identity.bookingUrl" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+        Prendre rendez-vous <span class="sr-only">(nouvel onglet)</span>
+      </a>
+    </section>
+
     <ContactForm />
   </article>
 </template>
 
 <style scoped>
+.booking-block {
+  margin: 0 0 2.5rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--ink-line);
+  border-radius: var(--radius);
+  background: var(--ink-soft);
+}
+.booking-block__title {
+  font-size: var(--fs-lg);
+  margin: 0 0 0.5rem;
+}
+.booking-block p {
+  margin: 0 0 1rem;
+  color: var(--paper-dim);
+}
 .contact {
   padding-top: clamp(2.5rem, 7vw, 5rem);
   padding-bottom: clamp(2rem, 6vw, 4rem);

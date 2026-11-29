@@ -28,7 +28,7 @@ describe("admin/identite.vue (audit 2026-11-01, I8)", () => {
   it("loads the record, with every field labelled", async () => {
     const wrapper = await mountPage()
     expect((wrapper.find("input[name='companyName']").element as HTMLInputElement).value).toBe("SCS Firearms")
-    expect(wrapper.findAll("input, textarea")).toHaveLength(16)
+    expect(wrapper.findAll("input, textarea")).toHaveLength(17)
     for (const field of wrapper.findAll("input, textarea")) {
       expect(field.element.closest("label")?.textContent?.trim()).not.toBe("")
     }
@@ -48,9 +48,17 @@ describe("admin/identite.vue (audit 2026-11-01, I8)", () => {
     const [url, options] = apiMock.mock.calls.at(-1) ?? []
     expect(url).toBe("/admin/shop-identity")
     expect(options.method).toBe("PUT")
-    expect(Object.keys(options.body)).toHaveLength(16)
+    expect(Object.keys(options.body)).toHaveLength(17)
     expect(options.body).toMatchObject({ email: "contact@scs-firearms.fr", phone: null, companyName: "SCS Firearms" })
     expect(wrapper.find("[role='status']").text()).toMatch(/Enregistré/)
+  })
+
+  // Story 12.16j: the « Parlons-en » links show only once this is set.
+  it("takes the booking page address, and says what it changes", async () => {
+    const wrapper = await mountPage()
+    const input = wrapper.find("input[name='bookingUrl']")
+    expect(input.attributes("type")).toBe("url")
+    expect(input.element.closest("label")?.textContent).toMatch(/Parlons-en/)
   })
 
   it("shows what the API refused", async () => {

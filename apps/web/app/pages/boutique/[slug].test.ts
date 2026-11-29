@@ -3,10 +3,12 @@ import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime"
 import { flushPromises } from "@vue/test-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { computed, ref } from "vue"
+import BookingInvite from "~/components/BookingInvite.vue"
 import type { ProductImage } from "~/types/product"
 import ProductPage from "./[slug].vue"
 
-const { product, addVariantMock, navigateToMock, auth, launch } = vi.hoisted(() => ({
+const { product, addVariantMock, navigateToMock, auth, launch, shop } = vi.hoisted(() => ({
+  shop: { bookingUrl: null as string | null },
   launch: { salesOpen: true },
   product: {
     id: "p1",
@@ -56,6 +58,7 @@ mockNuxtImport("useAuth", () => () => ({ isAuthenticated: ref(auth.authenticated
 mockNuxtImport("useLaunch", () => () => ({ salesOpen: ref(launch.salesOpen), recheckAdmin: vi.fn() }))
 mockNuxtImport("useProAccess", () => () => ({ isApprovedPro: computed(() => false), load: vi.fn() }))
 mockNuxtImport("navigateTo", () => navigateToMock)
+mockNuxtImport("loadShopIdentity", () => async () => computed(() => ({ bookingUrl: shop.bookingUrl })))
 
 // Each page's head (its JSON-LD) stays in the document until it is unmounted.
 const pages: Array<{ unmount: () => void }> = []
@@ -78,6 +81,7 @@ beforeEach(() => {
   addVariantMock.mockReset().mockResolvedValue({ summary: { itemCount: 1 } })
   navigateToMock.mockReset()
   auth.authenticated = true
+  shop.bookingUrl = null
 })
 
 describe("boutique/[slug].vue — add to cart", () => {
@@ -248,5 +252,18 @@ describe("boutique/[slug].vue — gallery", () => {
     } finally {
       product.images = []
     }
+  })
+})
+
+// Story 12.16j: « Vous avez un projet ? Parlons-en », with the product in the booking's note.
+describe("boutique/[slug].vue — booking invite", () => {
+  it("hands the invite the shop's booking page, the product, and the buy box to wait for", async () => {
+    shop.bookingUrl = "https://cal.eu/scs-firearms"
+    const wrapper = await mounted()
+    const invite = wrapper.findComponent(BookingInvite)
+    expect(invite.props("url")).toBe("https://cal.eu/scs-firearms")
+    // The chosen variant, when the product offers a choice.
+    expect(invite.props("note")).toBe("Fiche : Carabine .22 LR (R-B)")
+    expect(invite.props("watched")).toBe(wrapper.find(".detail__info").element)
   })
 })

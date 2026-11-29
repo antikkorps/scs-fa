@@ -17,7 +17,10 @@ if (error.value || !data.value) {
   throw missingPageError(error.value, "Article introuvable")
 }
 
+// Story 12.16j: the shop's booking page, for the « Parlons-en » invite.
+const identity = await loadShopIdentity()
 const product = computed(() => data.value as ProductDetail)
+const buyBox = ref<HTMLElement | null>(null)
 const photos = computed(() => galleryPhotos(product.value))
 const legal = computed(() => product.value.legalCategory)
 const minAge = computed(() => product.value.ageMinRequired ?? legal.value?.minAge ?? null)
@@ -31,6 +34,10 @@ const selectedVariant = computed(
   () => variants.value.find((variant) => variant.id === selectedVariantId.value) ?? variants.value[0] ?? null,
 )
 const hasChoice = computed(() => variants.value.length > 1)
+// Story 12.16j: the product in the booking's note, the chosen variant when there is a choice.
+const bookingNote = computed(
+  () => `Fiche : ${product.value.name} (${hasChoice.value ? selectedVariant.value?.skuVariant : product.value.sku})`,
+)
 const displayPriceTtc = computed(() => selectedVariant.value?.priceTtc ?? product.value.priceTtc)
 // In stock AND not held by another shopper: a unique piece sitting in someone
 // else's cart is momentarily unbuyable, and saying so up front is the whole
@@ -138,7 +145,7 @@ useProductSeo(product, slug)
            first in reading order (keyboard, screen readers); the grid shows the
            photos on the left. -->
       <div class="detail__grid">
-        <div class="detail__info">
+        <div ref="buyBox" class="detail__info">
           <p v-if="product.category.name" class="eyebrow">{{ product.category.name }}</p>
           <h1 class="detail__title">{{ product.name }}</h1>
 
@@ -225,6 +232,12 @@ useProductSeo(product, slug)
       <!-- Story 11.8 : accessoires suggérés. La liste arrive vide tant que le
            bloc n'est pas activé, et le composant ne rend alors rien. -->
       <ProductCrossSell :items="product.crossSells ?? []" :weapon-name="product.name" />
+
+      <BookingInvite
+        :url="identity.bookingUrl"
+        :note="bookingNote"
+        :watched="buyBox"
+      />
     </div>
   </article>
 </template>
