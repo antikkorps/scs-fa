@@ -37,4 +37,10 @@ describe("galleryPhotos", () => {
     expect(photos).toHaveLength(1)
     expect(photos[0]?.image.src).toBe(photos[0]?.image.fallback)
   })
+
+  // Story 12.16p: the product frame is 4/3, so is the placeholder that fills it.
+  it("sizes the placeholder to the product frame", () => {
+    const [photo] = galleryPhotos({ slug: "carabine", name: "Carabine", featuredImageUrl: null, images: [] })
+    expect(photo).toMatchObject({ width: 1200, height: 900 })
+  })
 })

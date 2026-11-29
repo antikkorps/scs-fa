@@ -223,6 +223,8 @@ export const IMAGE_SIZES = {
   card: "(min-width: 960px) 370px, (min-width: 560px) 50vw, 100vw",
   detail: "(min-width: 960px) 50vw, 100vw",
   thumb: "(min-width: 760px) 240px, 50vw",
+  /** Story 12.16p: the product photo, full width, then ~55 % of the capped container from 980px. */
+  product: "(min-width: 980px) 640px, 100vw",
   /** Story 12.16o: the product gallery's 64px thumbnail strip. */
   strip: "64px",
   portrait: "(min-width: 760px) 300px, 100vw",
