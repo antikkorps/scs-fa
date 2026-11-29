@@ -1,4 +1,4 @@
-import { type FrozenLineCost, lineChargesHt } from "@armurier/shared"
+import { afterSalesHt, type FrozenLineCost, lineChargesHt, round2 } from "@armurier/shared"
 import { eq, inArray } from "drizzle-orm"
 import type { DbExecutor } from "../db/client.js"
 import { artworkPrints, artworks, orderLineCosts, products, productVariants } from "../db/schema.js"
@@ -68,15 +68,15 @@ async function articleFigures(lines: SoldLine[], tx: DbExecutor): Promise<Map<st
 }
 
 function frozenCost(line: SoldLine, figures: ArticleFigures | undefined): FrozenLineCost {
-  const saleHt = Math.round((line.priceHt * line.qty - (line.discountHt ?? 0)) * 100) / 100
+  const saleHt = round2(line.priceHt * line.qty - (line.discountHt ?? 0))
   const chargesHt = lineChargesHt(saleHt, line.qty, {
     chargesPct: toNumber(figures?.chargesPct ?? null),
     chargesAmountHt: toNumber(figures?.chargesAmountHt ?? null),
     defaultChargesPct: env.DEFAULT_CHARGES_PCT,
   })
   const unitCost = toNumber(figures?.costHt ?? null)
-  const costHt = unitCost === null ? null : Math.round(unitCost * line.qty * 100) / 100
-  return { saleHt, costHt, chargesHt }
+  const costHt = unitCost === null ? null : round2(unitCost * line.qty)
+  return { saleHt, costHt, chargesHt, afterSalesHt: afterSalesHt(saleHt, env.AFTER_SALES_PROVISION_PCT) }
 }
 
 /**
@@ -97,6 +97,7 @@ export async function freezeOrderLineCosts(orderId: string, lines: SoldLine[], t
       saleHt: frozen[index].saleHt.toFixed(2),
       costHt: frozen[index].costHt?.toFixed(2) ?? null,
       chargesHt: frozen[index].chargesHt.toFixed(2),
+      afterSalesHt: frozen[index].afterSalesHt.toFixed(2),
     })),
   )
   return frozen

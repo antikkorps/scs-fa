@@ -414,6 +414,13 @@
       "when": 1795900697877,
       "tag": "0058_cart_unique_variant",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1795961631392,
+      "tag": "0059_order_line_after_sales",
+      "breakpoints": true
     }
   ]
 }

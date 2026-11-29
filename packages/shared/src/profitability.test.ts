@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { computePayoutHt, computeProfitability, refundFactorFor, resolveChargesHt } from "./profitability.js"
+import {
+  afterSalesHt,
+  computePayoutHt,
+  computeProfitability,
+  refundFactorFor,
+  resolveChargesHt,
+} from "./profitability.js"
 
 describe("resolveChargesHt", () => {
   it("prefers a flat amount over a percentage", () => {
@@ -58,6 +64,24 @@ describe("computeProfitability", () => {
     expect(p).toMatchObject({ payoutHt: 35, marginHt: 315 })
   })
 
+  // Fred, 2026-11-29: a provision for after-sales service, on every sale.
+  it("takes the after-sales provision off before the advisor's share", () => {
+    // 1000 − 600 achat − 50 charges − 20 SAV (2 %) = 330 ; 10 % of it = 33 ; 330 − 33 = 297
+    const p = computeProfitability({
+      priceHt: 1000,
+      costPriceHt: 600,
+      chargesPct: 5,
+      afterSalesPct: 2,
+      beneficiarySharePct: 10,
+      shareOn: "margin",
+    })
+    expect(p).toMatchObject({ afterSalesHt: 20, payoutHt: 33, marginHt: 297 })
+  })
+
+  it("counts no provision when no rate is given", () => {
+    expect(computeProfitability({ priceHt: 1000, costPriceHt: 600 })).toMatchObject({ afterSalesHt: 0, marginHt: 400 })
+  })
+
   // At the sale, a line of unknown cost owes the advisor nothing: the form agrees.
   it("owes an advisor nothing while the purchase price is unknown", () => {
     const p = computeProfitability({ priceHt: 1000, beneficiarySharePct: 10, shareOn: "margin" })
@@ -90,6 +114,19 @@ describe("computeProfitability", () => {
     const p = computeProfitability({ priceHt: 333.33, costPriceHt: 111.11, chargesPct: 3.33 })
     expect(p.chargesHt).toBe(11.1)
     expect(p.marginHt).toBe(211.12)
+  })
+})
+
+// Fred, 2026-11-29: about 6 returns a year at 70 € HT, ~2 % of the turnover.
+describe("afterSalesHt", () => {
+  it("is the provision rate applied to what the customer paid for the line", () => {
+    expect(afterSalesHt(1900, 2)).toBe(38)
+    expect(afterSalesHt(149.99, 2)).toBe(3)
+  })
+
+  it("is nothing at a zero rate, and never negative", () => {
+    expect(afterSalesHt(1000, 0)).toBe(0)
+    expect(afterSalesHt(-50, 2)).toBe(0)
   })
 })
 

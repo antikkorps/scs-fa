@@ -146,6 +146,7 @@ async function loadAdminArtwork(id: string) {
         chargesPct: row.chargesPct === null ? null : Number(row.chargesPct),
         chargesAmountHt: row.chargesAmountHt === null ? null : Number(row.chargesAmountHt),
         defaultChargesPct: env.DEFAULT_CHARGES_PCT,
+        afterSalesPct: env.AFTER_SALES_PROVISION_PCT,
         beneficiarySharePct: sharePct,
       }),
       /** Which print the figures above describe. */

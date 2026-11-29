@@ -2,11 +2,16 @@ import { describe, expect, it } from "vitest"
 import { advisorBaseHt, commissionOnMargin, grossMarginHt, lineChargesHt } from "./margin.js"
 
 // A firearm sold 1 000 € HT, bought 750 € HT, with 50 € of charges.
-const RIFLE = { saleHt: 1000, costHt: 750, chargesHt: 50 }
+const RIFLE = { saleHt: 1000, costHt: 750, chargesHt: 50, afterSalesHt: 0 }
 
 describe("grossMarginHt", () => {
   it("takes the cost and the charges off the sale", () => {
     expect(grossMarginHt(RIFLE)).toBe(200)
+  })
+
+  // Fred, 2026-11-29: about 6 returns a year at 70 € HT, ~2 % of the turnover.
+  it("takes the after-sales provision off too", () => {
+    expect(grossMarginHt({ ...RIFLE, afterSalesHt: 20 })).toBe(180)
   })
 
   it("is unknown when nobody entered what the piece was bought for", () => {
@@ -22,6 +27,10 @@ describe("grossMarginHt", () => {
 describe("advisorBaseHt", () => {
   it("is the margin of the line", () => {
     expect(advisorBaseHt(RIFLE)).toBe(200)
+  })
+
+  it("comes after the after-sales provision", () => {
+    expect(advisorBaseHt({ ...RIFLE, afterSalesHt: 20 })).toBe(180)
   })
 
   it("is nothing on a loss, or while the cost is unknown", () => {
@@ -55,7 +64,7 @@ describe("commissionOnMargin", () => {
   })
 
   it("lets a loss offset a gain, but never owes a negative commission", () => {
-    const loss = { saleHt: 100, costHt: 400, chargesHt: 0, payoutsHt: 0, refundFactor: 1 }
+    const loss = { saleHt: 100, costHt: 400, chargesHt: 0, afterSalesHt: 0, payoutsHt: 0, refundFactor: 1 }
     expect(commissionOnMargin([sold, loss], 5)).toEqual({ marginHt: -120, amount: 0 })
   })
 

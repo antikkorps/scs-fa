@@ -8,9 +8,10 @@ const base: AdminProfitability = {
   priceHt: 1000,
   costPriceHt: 600,
   chargesHt: 50,
+  afterSalesHt: 20,
   payoutHt: 100,
-  marginHt: 250,
-  marginPct: 25,
+  marginHt: 230,
+  marginPct: 23,
   costUnknown: false,
 }
 
@@ -34,8 +35,15 @@ describe("AdminProfitabilityPanel (story 11.10)", () => {
     expect(text).toContain("Reversement")
     expect(text).toContain("Florian")
     expect(text).toContain("100,00")
-    expect(text).toContain("250,00")
-    expect(text.replace(/\s/g, " ")).toContain("25 %")
+    expect(text).toContain("230,00")
+    expect(text.replace(/\s/g, " ")).toContain("23 %")
+  })
+
+  // Fred, 2026-11-29: the after-sales provision is a cost of every sale.
+  it("subtracts the after-sales provision as a line of its own", async () => {
+    const wrapper = await mounted(base)
+    const row = wrapper.findAll(".prof__rows > div").find((line) => line.text().includes("Provision SAV"))
+    expect(row?.text()).toContain("20,00")
   })
 
   it("writes a fractional margin rate with a decimal comma", async () => {
