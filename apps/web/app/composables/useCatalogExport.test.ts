@@ -23,27 +23,26 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks())
 
-// Story 12.16d: they work in CSV; the export offers it beside the workbook.
+// Story 12.16l: the workbook only; a CSV opened in Excel loses data.
 describe("useCatalogExport", () => {
-  it("downloads one supplier's catalogue as CSV when asked", async () => {
+  it("downloads one supplier's catalogue as a workbook", async () => {
     const exporter = await useCatalogExport()
     await flushPromises()
     exporter.supplier.value = "s1"
-    exporter.format.value = "csv"
     await exporter.run()
     expect(apiMock).toHaveBeenCalledWith("/admin/catalog-imports/export", {
       responseType: "blob",
-      query: { supplierId: "s1", format: "csv" },
+      query: { supplierId: "s1" },
     })
-    expect(downloaded[0]).toMatch(/^catalogue-bgm-winfield-\d{4}-\d\d-\d\d\.csv$/)
+    expect(downloaded[0]).toMatch(/^catalogue-bgm-winfield-\d{4}-\d\d-\d\d\.xlsx$/)
   })
 
-  it("keeps the workbook as the default", async () => {
+  it("downloads the whole catalogue as a workbook", async () => {
     const exporter = await useCatalogExport()
     await exporter.run()
     expect(apiMock).toHaveBeenCalledWith("/admin/catalog-imports/export", {
       responseType: "blob",
-      query: { format: "xlsx" },
+      query: {},
     })
     expect(downloaded[0]).toMatch(/^catalogue-\d{4}-\d\d-\d\d\.xlsx$/)
   })

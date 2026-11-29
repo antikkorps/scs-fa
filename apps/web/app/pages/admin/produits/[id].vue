@@ -207,7 +207,6 @@ function payload() {
   }
   if (isNew.value) {
     body.sku = form.sku
-    body.slug = form.slug
   }
   return body
 }
@@ -265,11 +264,16 @@ async function save() {
           <span class="field__label">SKU *</span>
           <input v-model="form.sku" class="ctl" :disabled="!isNew" >
         </label>
-        <label class="field">
-          <span class="field__label">Slug (URL) *</span>
-          <input v-model="form.slug" class="ctl" :disabled="!isNew" >
-          <span v-if="!isNew" class="field__help">Définitif : il est indexé.</span>
-        </label>
+        <!-- Story 12.16n: made from the name by the API, then fixed: it is indexed. -->
+        <div v-if="!isNew" class="field">
+          <span class="field__label">Adresse de la page</span>
+          <!-- Unpublished, the public page answers 404: no link to it. -->
+          <NuxtLink v-if="form.published" :to="`/boutique/${form.slug}`" target="_blank" class="address">
+            /boutique/{{ form.slug }}
+          </NuxtLink>
+          <span v-else class="address">/boutique/{{ form.slug }}</span>
+          <span class="field__help">Faite à partir du nom à la création, elle ne change plus : elle est indexée.</span>
+        </div>
         <label class="field field--wide">
           <span class="field__label">Nom *</span>
           <input v-model="form.name" class="ctl" >
@@ -564,6 +568,11 @@ h1 {
   text-transform: uppercase;
   color: var(--paper-faint);
   font-weight: var(--fw-semibold);
+}
+.address {
+  color: var(--paper-dim);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
 }
 .field__help {
   font-size: var(--fs-sm);

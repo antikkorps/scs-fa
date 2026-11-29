@@ -89,6 +89,9 @@ export interface AdminProductListItem {
   legalCategory: string | null
   /** Story 12.16b: null for a product entered by hand. */
   supplierName: string | null
+  /** Story 12.16m: searched along with the name and the SKU. */
+  brand: string | null
+  supplierSku: string | null
   variantCount: number
 }
 

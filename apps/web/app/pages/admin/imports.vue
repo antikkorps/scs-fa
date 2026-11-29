@@ -21,16 +21,10 @@ useHead({ title: "Import de catalogues — Administration SCS" })
 
 const api = useApi()
 
-// --- Step 0: export (story 12.4, CSV since 12.16d) ---------------------------
+// --- Step 0: export (story 12.4; the workbook only since 12.16l) -------------
 
 const exporter = await useCatalogExport()
-const {
-  supplier: exportSupplier,
-  format: exportFormat,
-  suppliers: exportSuppliers,
-  exporting,
-  error: exportError,
-} = exporter
+const { supplier: exportSupplier, suppliers: exportSuppliers, exporting, error: exportError } = exporter
 
 // --- Step 1: file + preview --------------------------------------------------
 
@@ -62,7 +56,7 @@ function formFor(extra: Record<string, string> = {}) {
 
 async function runPreview() {
   if (!file.value) {
-    previewError.value = "Choisissez d'abord un fichier .xlsx ou .csv."
+    previewError.value = "Choisissez d'abord un fichier Excel (.xlsx)."
     return
   }
   previewing.value = true
@@ -217,32 +211,22 @@ async function retry(id: string) {
             {{ exportSupplierLabel(supplier) }}
           </option>
         </select>
-        <label class="sr-only" for="export-format">Format du fichier</label>
-        <select id="export-format" v-model="exportFormat" class="select">
-          <option value="xlsx">Excel (.xlsx), avec les listes déroulantes</option>
-          <option value="csv">CSV (.csv)</option>
-        </select>
         <button class="btn btn-ghost" type="button" :disabled="exporting" @click="exporter.run()">
           {{ exporting ? "Préparation…" : "Exporter le catalogue" }}
         </button>
         <span v-if="exportError" class="err" role="alert">{{ exportError }}</span>
       </div>
-      <p v-if="exportFormat === 'csv'" class="hint">
-        ⚠️ Ouvert d'un double clic, Excel abîme le CSV : il retire les zéros en tête des références (« 00123 »
-        devient « 123 », donc un nouveau produit) et écrit les EAN en « 4,00638E+12 », que l'import refuse. Pour
-        modifier dans Excel, préférez le .xlsx, ou ouvrez le CSV par Données → À partir d'un fichier texte, colonnes
-        en « Texte ».
-      </p>
     </section>
 
     <section class="panel" aria-labelledby="step-file">
       <h2 id="step-file" class="panel__title">1. Fichier</h2>
       <p class="hint">
-        Déposez le fichier de tri ou le catalogue exporté (<strong>.xlsx</strong> ou <strong>.csv</strong>). Seules les
+        Déposez le fichier de tri ou le catalogue exporté (fichier Excel, <strong>.xlsx</strong>). Seules les
         lignes marquées « oui » dans la colonne <em>Importer</em> sont prises en compte. Rien n'est écrit avant votre
         confirmation.
       </p>
       <div class="pick">
+        <!-- Still takes a .csv: a supplier's price list may come as one (story 12.16l). -->
         <input
           id="catalog-file"
           class="pick__input"
