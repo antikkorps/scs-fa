@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CatalogueColumn } from "~/components/AdminCatalogueList.vue"
 import type { AdminProductListItem } from "~/types/admin-catalogue"
+import { matchingSearch } from "~/utils/product-search"
 import { keptChoice, supplierChoices, withSupplier } from "~/utils/supplier-filter"
 
 definePageMeta({ layout: "admin", middleware: "admin" })
@@ -37,9 +38,25 @@ const suppliers = computed(() => supplierChoices(shown.value))
 watch(suppliers, (choices) => {
   supplier.value = keptChoice(supplier.value, choices)
 })
+// Story 12.16m: name, SKU, brand or supplier reference, within the supplier chosen.
+const search = ref("")
 const rows = computed(() =>
-  withSupplier(shown.value, supplier.value).map((p) => ({ ...p, proOnly: p.audience === "pro" })),
+  matchingSearch(withSupplier(shown.value, supplier.value), search.value).map((p) => ({
+    ...p,
+    proOnly: p.audience === "pro",
+  })),
 )
+
+/** Read out as the list narrows, for whoever cannot see it shrink. */
+const searchCount = computed(() =>
+  rows.value.length === 1 ? "1 produit trouvé" : `${rows.value.length} produits trouvés`,
+)
+
+function emptyMessage(): string | undefined {
+  if (search.value.trim()) return "Aucun produit ne correspond à cette recherche."
+  if (supplier.value) return "Aucun produit pour ce fournisseur."
+  return undefined
+}
 </script>
 
 <template>
@@ -58,6 +75,17 @@ const rows = computed(() =>
     </p>
 
     <div class="filters">
+      <label class="filter">
+        Rechercher
+        <input
+          v-model="search"
+          type="search"
+          class="search"
+          placeholder="Nom, SKU, marque, réf. fournisseur"
+          autocomplete="off"
+        />
+      </label>
+      <p class="count" aria-live="polite">{{ search.trim() ? searchCount : "" }}</p>
       <label v-if="suppliers.length" class="filter">
         Fournisseur
         <select v-model="supplier">
@@ -83,7 +111,7 @@ const rows = computed(() =>
       noun="produit"
       archivable
       selectable
-      :empty-message="supplier ? 'Aucun produit pour ce fournisseur.' : undefined"
+      :empty-message="emptyMessage()"
       @changed="refresh()"
     />
   </div>
@@ -142,12 +170,21 @@ h1 {
   font-size: var(--fs-sm);
   color: var(--paper-dim);
 }
-.filter select {
+.filter select,
+.search {
   padding: 0.4rem 0.6rem;
   border: 1px solid var(--ink-line);
   border-radius: var(--radius);
   background: var(--ink-soft);
   color: var(--paper);
+}
+.search {
+  width: min(22rem, 100%);
+}
+.count {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--paper-faint);
 }
 .toggle {
   display: inline-flex;
