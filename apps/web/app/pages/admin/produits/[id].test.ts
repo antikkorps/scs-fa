@@ -245,6 +245,63 @@ describe("admin product form (story 7.5a)", () => {
     expect(body?.variants[0]).not.toHaveProperty("munition")
   })
 
+  // Story 12.16s: the stock lives in the variants. A product without a choice to
+  // offer has one « Standard » variant, which the form shows as the product's stock.
+  describe("the stock", () => {
+    const STANDARD = { id: "v0", skuVariant: "ARM-1-STD", finition: "Standard", munition: null, couleur: null }
+    const withVariants = (variants: object[], stockQty: number) => {
+      apiMock.mockImplementation((url: string) =>
+        String(url).endsWith("/admin/products/p1")
+          ? Promise.resolve({ data: { ...DETAIL, stockQty, variants } })
+          : routeApi(url),
+      )
+    }
+    const patchBody = () =>
+      (
+        apiMock.mock.calls.find(([, o]) => (o as { method?: string })?.method === "PATCH")?.[1] as {
+          body: Record<string, unknown>
+        }
+      )?.body
+
+    it("shows a lone « Standard » variant as the product's stock, not as a variant", async () => {
+      withVariants([{ ...STANDARD, priceDeltaHt: 0, stockQty: 7 }], 7)
+      const wrapper = await mountEdit()
+      expect(wrapper.findAll(".variant")).toHaveLength(0)
+      expect((wrapper.find('input[name="stockQty"]').element as HTMLInputElement).value).toBe("7")
+    })
+
+    it("saves that stock with no variant, for the server to put it on the « Standard » one", async () => {
+      withVariants([{ ...STANDARD, priceDeltaHt: 0, stockQty: 7 }], 7)
+      const wrapper = await mountEdit()
+      await wrapper.find('input[name="stockQty"]').setValue(12)
+      await wrapper.find(".btn-primary").trigger("click")
+      await flushPromises()
+      expect(patchBody()).toMatchObject({ stockQty: 12, variants: [] })
+    })
+
+    it("still shows it as the product's stock once saved", async () => {
+      withVariants([{ ...STANDARD, priceDeltaHt: 0, stockQty: 7 }], 7)
+      const wrapper = await mountEdit()
+      await wrapper.find(".btn-primary").trigger("click")
+      await flushPromises()
+      expect(wrapper.findAll(".variant")).toHaveLength(0)
+      expect(wrapper.find('input[name="stockQty"]').exists()).toBe(true)
+    })
+
+    it("adds up the named variants, set one by one", async () => {
+      withVariants(
+        [
+          { ...DETAIL.variants[0], stockQty: 2 },
+          { ...DETAIL.variants[0], id: "v2", skuVariant: "ARM-1-B", finition: "Inox", stockQty: 3 },
+        ],
+        5,
+      )
+      const wrapper = await mountEdit()
+      expect(wrapper.find('input[name="stockQty"]').exists()).toBe(false)
+      expect(wrapper.find(".stock-sum").text()).toContain("5")
+    })
+  })
+
   it("reserves a product for pros from its page (story 12.8c)", async () => {
     const wrapper = await mountEdit()
     const box = wrapper.find('input[name="proOnly"]')

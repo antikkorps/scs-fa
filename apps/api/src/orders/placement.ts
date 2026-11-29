@@ -9,6 +9,7 @@ import type { DbExecutor } from "../artworks/reservation.js"
 import { addresses, type OrderAddressSnapshot, paymentCarte, paymentVirement, productVariants } from "../db/schema.js"
 import { env } from "../env.js"
 import { bankDetailsFrom } from "../payments/bank-details.js"
+import { lockProductsOfVariants } from "../products/variants.js"
 
 export class OrderError extends Error {
   constructor(
@@ -64,6 +65,10 @@ export async function decrementVariantStock(
   lines: ReadonlyArray<{ variantId: string; qty: number; sku: string }>,
   userId: string,
 ): Promise<void> {
+  await lockProductsOfVariants(
+    tx,
+    lines.map((line) => line.variantId),
+  )
   for (const line of lines) {
     const updated = await tx
       .update(productVariants)

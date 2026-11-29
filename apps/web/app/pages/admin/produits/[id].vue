@@ -4,6 +4,7 @@ import type { AdminProductDetail, AdminProductVariant } from "~/types/admin-cata
 import type { AdminProfitability } from "~/types/admin-finance"
 import type { ProductCategoryRef } from "~/types/product"
 import { formatDateTime, formatPercent } from "~/utils/format"
+import { namedVariants, variantsStock } from "~/utils/productVariants"
 
 definePageMeta({ layout: "admin", middleware: "admin" })
 
@@ -113,7 +114,7 @@ async function load() {
       proOnly: d.audience === "pro",
       featured: d.featured,
       tagSlugs: d.tagSlugs,
-      variants: d.variants,
+      variants: namedVariants(d.variants),
       costPriceHt: d.costPriceHt ?? null,
       chargesPct: d.chargesPct ?? null,
       chargesAmountHt: d.chargesAmountHt ?? null,
@@ -144,6 +145,9 @@ watch(
     if (isNew.value && !parcelCountTouched.value) form.parcelCount = defaultParcelCount(legal, category)
   },
 )
+
+// Story 12.16s: with named variants, the stock is set on each, and the product's is their sum.
+const stockSum = computed(() => variantsStock(form.variants))
 
 function addVariant() {
   if (form.variants.length >= 50) return
@@ -229,7 +233,8 @@ async function save() {
         method: "PATCH",
         body: payload(),
       })
-      form.variants = res.data.variants
+      form.variants = namedVariants(res.data.variants)
+      form.stockQty = res.data.stockQty ?? 0
       form.tagSlugs = res.data.tagSlugs
       profitability.value = res.data.profitability ?? null
       beneficiaryName.value = res.data.beneficiaryName ?? null
@@ -350,10 +355,14 @@ async function save() {
           <span class="field__label">TVA (%)</span>
           <input v-model.number="form.vatPct" type="number" min="0" max="100" step="0.1" class="ctl" >
         </label>
-        <label class="field">
+        <label v-if="form.variants.length === 0" class="field">
           <span class="field__label">Stock</span>
-          <input v-model.number="form.stockQty" type="number" min="0" class="ctl" >
+          <input v-model.number="form.stockQty" name="stockQty" type="number" min="0" class="ctl" >
         </label>
+        <div v-else class="field">
+          <span class="field__label">Stock</span>
+          <p class="stock-sum">{{ stockSum }} <span class="note">— la somme des variantes, à régler ci-dessous</span></p>
+        </div>
         <label class="field field--check">
           <input v-model="form.trackStock" type="checkbox" class="check" >
           <span>Suivre le stock</span>
@@ -377,8 +386,9 @@ async function save() {
 
       <h3 class="sub">Variantes</h3>
       <p class="note">
-        Le panier s'appuie sur la variante : un produit sans variante ne peut pas être acheté. Une variante déjà
-        présente sur une commande ne peut pas être retirée — mettez son stock à zéro.
+        Sans variante, le produit se vend tel quel, avec le stock ci-dessus. Ajoutez des variantes (finition, munition,
+        couleur) pour proposer un choix : le stock se règle alors sur chacune. Une variante déjà présente sur une
+        commande ne peut pas être retirée — mettez son stock à zéro.
       </p>
       <div v-for="(v, i) in form.variants" :key="v.id ?? i" class="variant">
         <label class="field">
@@ -568,6 +578,10 @@ h1 {
   text-transform: uppercase;
   color: var(--paper-faint);
   font-weight: var(--fw-semibold);
+}
+.stock-sum {
+  margin: 0.4rem 0 0;
+  font-variant-numeric: var(--nums);
 }
 .address {
   color: var(--paper-dim);

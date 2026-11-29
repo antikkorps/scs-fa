@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm"
 import type { DbExecutor } from "../artworks/reservation.js"
 import { artworkPrints, type orders, productVariants } from "../db/schema.js"
+import { lockProductsOfVariants } from "../products/variants.js"
 
 type OrderLines = (typeof orders.$inferSelect)["itemsJson"]
 
@@ -12,6 +13,10 @@ type OrderLines = (typeof orders.$inferSelect)["itemsJson"]
  * terminal status.
  */
 export async function releaseOrderInventory(tx: DbExecutor, orderId: string, lines: OrderLines): Promise<void> {
+  await lockProductsOfVariants(
+    tx,
+    lines.flatMap((line) => (line.variantId ? [line.variantId] : [])),
+  )
   for (const line of lines) {
     if (line.variantId) {
       await tx

@@ -1,4 +1,4 @@
-import { calculateArtworkPrice, E2E_FIXTURES } from "@armurier/shared"
+import { calculateArtworkPrice, DEFAULT_VARIANT_LABEL, defaultVariantSku, E2E_FIXTURES } from "@armurier/shared"
 import { eq, inArray } from "drizzle-orm"
 import sharp from "sharp"
 import { db } from "../db/client.js"
@@ -13,6 +13,7 @@ import {
   productCategories,
   products,
   productTags,
+  productVariants,
   tags,
 } from "../db/schema.js"
 import { A4_FORMAT, FORMATS } from "../db/seeds.js"
@@ -140,6 +141,13 @@ export async function seedE2eFixtures() {
     })
     .returning({ id: products.id })
   if (!product) throw new Error("e2e fixtures: product insert returned no row")
+  // Story 12.16s: the cart buys a variant; the « Standard » one holds the stock.
+  await db.insert(productVariants).values({
+    productId: product.id,
+    skuVariant: defaultVariantSku("E2E-CARABINE"),
+    finition: DEFAULT_VARIANT_LABEL,
+    stockQty: 2,
+  })
   await db.insert(productTags).values({ productId: product.id, tagId })
   await appendOwnerMedia("product", product.id, PRODUCT_NAME, await syntheticPhoto(1600, 1000, 25))
 

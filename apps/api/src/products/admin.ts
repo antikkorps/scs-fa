@@ -2,7 +2,6 @@ import {
   computeProfitability,
   createProductSchema,
   defaultParcelCount,
-  type ProductVariantInput,
   updateProductSchema,
   uuidParamSchema,
 } from "@armurier/shared"
@@ -13,9 +12,7 @@ import { authenticate } from "../auth/authenticate.js"
 import { requireRole } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import {
-  cartItems,
   legalCategories,
-  orders,
   productCategories,
   productSubcategories,
   products,
@@ -35,80 +32,15 @@ import { GENERIC_ONLY } from "./generic-only.js"
 import { replaceProductTagsBySlug } from "./product-tags.js"
 import { freeProductSlug, lostCreationRace } from "./slug.js"
 import { subcategoryIdIn, unknownSubcategoryMessage } from "./subcategory.js"
+import {
+  orderedVariantIds,
+  setDefaultVariantStock,
+  syncVariants,
+  VariantInUseError,
+  variantsToKeep,
+} from "./variants.js"
 
 type DbExecutor = Parameters<Parameters<typeof db.transaction>[0]>[0] | typeof db
-
-/**
- * The variants, among `variantIds`, that appear on an order. Checkout writes
- * its lines into `orders.items_json`, NOT into the `order_items` table — a
- * guard reading that table saw no order at all, and let an ordered product be
- * deleted.
- */
-export async function orderedVariantIds(variantIds: string[], tx: DbExecutor = db): Promise<Set<string>> {
-  if (variantIds.length === 0) return new Set()
-  const result = await tx.execute<{ id: string }>(sql`
-    select distinct line->>'variantId' as id
-    from ${orders}, jsonb_array_elements(${orders.itemsJson}) as line
-    where line->>'variantId' in (${sql.join(
-      variantIds.map((id) => sql`${id}`),
-      sql`, `,
-    )})`)
-  return new Set(result.rows.map((r) => r.id))
-}
-
-/**
- * Reconcile the variant list sent by the form with what is in the database.
- *
- * A variant is never blindly wiped and re-created: its id travels through carts
- * and order lines. Rows the form still carries are updated, new ones inserted,
- * and a removal is refused when the variant is referenced — the admin is told to
- * empty its stock instead.
- */
-async function syncVariants(productId: string, wanted: ProductVariantInput[], tx: DbExecutor) {
-  const existing = await tx
-    .select({ id: productVariants.id, skuVariant: productVariants.skuVariant })
-    .from(productVariants)
-    .where(eq(productVariants.productId, productId))
-
-  const keptIds = new Set(wanted.map((v) => v.id).filter((id): id is string => Boolean(id)))
-  const doomed = existing.filter((row) => !keptIds.has(row.id))
-
-  const ordered = await orderedVariantIds(
-    doomed.map((row) => row.id),
-    tx,
-  )
-  for (const row of doomed) {
-    if (ordered.has(row.id)) {
-      throw new VariantInUseError(row.skuVariant)
-    }
-    await tx.delete(cartItems).where(eq(cartItems.variantId, row.id))
-    await tx.delete(productVariants).where(eq(productVariants.id, row.id))
-  }
-
-  for (const v of wanted) {
-    const values = {
-      productId,
-      skuVariant: v.skuVariant,
-      finition: v.finition,
-      munition: v.munition,
-      couleur: v.couleur,
-      priceDeltaHt: v.priceDeltaHt.toFixed(2),
-      stockQty: v.stockQty,
-      updatedAt: new Date(),
-    }
-    if (v.id && existing.some((row) => row.id === v.id)) {
-      await tx.update(productVariants).set(values).where(eq(productVariants.id, v.id))
-    } else {
-      await tx.insert(productVariants).values(values)
-    }
-  }
-}
-
-class VariantInUseError extends Error {
-  constructor(readonly skuVariant: string) {
-    super(`Variant ${skuVariant} is referenced by an order`)
-  }
-}
 
 /**
  * Story 12.15a — what a PATCH does to the subcategory: undefined leaves it.
@@ -324,7 +256,7 @@ export const adminProductRoutes: FastifyPluginAsync = async (fastify) => {
             legalCategoryId: legal.id,
             priceHt: body.priceHt.toFixed(2),
             vatPct: body.vatPct.toFixed(2),
-            stockQty: body.stockQty,
+            // No stockQty: the database keeps it as the sum of the variants' (12.16s).
             trackStock: body.trackStock,
             // Derived, never taken from the form: a category B firearm requires
             // paperwork whatever an admin ticks.
@@ -347,7 +279,7 @@ export const adminProductRoutes: FastifyPluginAsync = async (fastify) => {
           .returning({ id: products.id })
         if (!product) throw new Error("Product insert returned no row")
 
-        if (variants.length > 0) await syncVariants(product.id, variants, tx)
+        await syncVariants(product.id, await variantsToKeep(product.id, body.sku, variants, body.stockQty, tx), tx)
         await replaceProductTagsBySlug(product.id, tagSlugs, tx)
         return product.id
       })
@@ -382,7 +314,6 @@ export const adminProductRoutes: FastifyPluginAsync = async (fastify) => {
         for (const key of [
           "name",
           "description",
-          "stockQty",
           "trackStock",
           "featuredImageUrl",
           "published",
@@ -435,7 +366,12 @@ export const adminProductRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         await tx.update(products).set(patch).where(eq(products.id, params.data.id))
-        if (variants !== undefined) await syncVariants(params.data.id, variants, tx)
+        if (variants !== undefined) {
+          const kept = await variantsToKeep(params.data.id, existing.sku, variants, body.stockQty, tx)
+          await syncVariants(params.data.id, kept, tx)
+        } else if (body.stockQty !== undefined) {
+          await setDefaultVariantStock(params.data.id, body.stockQty, tx)
+        }
         if (tagSlugs !== undefined) await replaceProductTagsBySlug(params.data.id, tagSlugs, tx)
       })
     } catch (err) {

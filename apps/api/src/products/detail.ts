@@ -1,4 +1,4 @@
-import { computePriceTtc, productIdParamSchema } from "@armurier/shared"
+import { computePriceTtc, isDefaultVariant, productIdParamSchema } from "@armurier/shared"
 import { and, asc, eq, ne, type SQL, sql } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { db } from "../db/client.js"
@@ -107,7 +107,12 @@ export async function fetchPublishedProduct(match: SQL, visibility: SQL = public
     .where(eq(productVariants.productId, row.id))
     .orderBy(asc(productVariants.skuVariant))
 
-  const variants = variantRows.map((v) => {
+  // Story 12.16s: a « Standard » variant kept out of sale beside named ones
+  // (it is on an old order) is not a choice to offer.
+  const outOfSale = (variant: (typeof variantRows)[number]) =>
+    isDefaultVariant(variant) && (variant.stockQty ?? 0) === 0
+  const offered = variantRows.length > 1 ? variantRows.filter((variant) => !outOfSale(variant)) : variantRows
+  const variants = offered.map((v) => {
     const variantHt = priceHt + Number(v.priceDeltaHt ?? 0)
     return {
       id: v.id,

@@ -187,6 +187,12 @@ button {
   backdrop-filter: blur(4px);
 }
 
+/* A badge laid over a photo: a white or light background swallowed the
+   translucent one (Franck, 2026-11-29). Near-opaque ink keeps it readable on any. */
+.badge-over-photo {
+  background: rgba(14, 14, 16, 0.86);
+}
+
 .badge-available {
   color: var(--brass);
   border-color: rgba(200, 163, 91, 0.4);

@@ -83,6 +83,7 @@ const { reopen } = useConsent()
   border: 0;
   padding: 0;
   font: inherit;
+  line-height: inherit;
   cursor: pointer;
 }
 .ft {
@@ -155,6 +156,10 @@ const { reopen } = useConsent()
   font-size: var(--fs-sm);
   color: var(--paper-faint);
 }
+/* The paragraphs' default margins pushed them below the links (Franck, 2026-11-29). */
+.ft__base > p {
+  margin: 0;
+}
 
 /* Two tiers rather than four cramped columns: identity and navigation on one
    row, the signup beside them once there is room.
@@ -173,6 +178,14 @@ const { reopen } = useConsent()
   .ft__base {
     flex-direction: row;
     justify-content: space-between;
+    align-items: center;
+    gap: 1rem 2rem;
+  }
+  .ft__base > p {
+    flex-shrink: 0;
+  }
+  .ft__legal {
+    justify-content: center;
   }
 }
 
