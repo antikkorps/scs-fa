@@ -33,6 +33,7 @@ import { adminProductBulkArchiveRoutes } from "./bulk-archive.js"
 import { adminProductCrossSellRoutes } from "./cross-sell.js"
 import { GENERIC_ONLY } from "./generic-only.js"
 import { replaceProductTagsBySlug } from "./product-tags.js"
+import { freeProductSlug, lostCreationRace } from "./slug.js"
 import { subcategoryIdIn, unknownSubcategoryMessage } from "./subcategory.js"
 
 type DbExecutor = Parameters<Parameters<typeof db.transaction>[0]>[0] | typeof db
@@ -299,54 +300,60 @@ export const adminProductRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.code(400).send({ error: "ValidationError", message: `Unknown legal category: ${legalCategory}` })
     }
 
+    const slug = body.slug ?? (await freeProductSlug(body.name))
     const [clash] = await db
       .select({ id: products.id })
       .from(products)
-      .where(sql`${products.sku} = ${body.sku} or ${products.slug} = ${body.slug}`)
+      .where(sql`${products.sku} = ${body.sku} or ${products.slug} = ${slug}`)
       .limit(1)
     if (clash) return reply.code(409).send({ error: "Conflict", message: "SKU or slug already used" })
 
-    const productId = await db.transaction(async (tx) => {
-      const [product] = await tx
-        .insert(products)
-        .values({
-          sku: body.sku,
-          slug: body.slug,
-          name: body.name,
-          description: body.description,
-          longDescription: body.longDescription ? sanitizeRichTextHtml(body.longDescription) : undefined,
-          categoryId: category.id,
-          subcategoryId,
-          legalCategoryId: legal.id,
-          priceHt: body.priceHt.toFixed(2),
-          vatPct: body.vatPct.toFixed(2),
-          stockQty: body.stockQty,
-          trackStock: body.trackStock,
-          // Derived, never taken from the form: a category B firearm requires
-          // paperwork whatever an admin ticks.
-          requiresLegalVerification: legalCategory !== "none",
-          featuredImageUrl: body.featuredImageUrl,
-          published: body.published,
-          audience: body.audience,
-          featured: body.featured,
-          metaTitle: body.metaTitle,
-          metaDescription: body.metaDescription,
-          costPrice: body.costPriceHt?.toFixed(2) ?? null,
-          chargesPct: body.chargesPct?.toFixed(2) ?? null,
-          chargesAmountHt: body.chargesAmountHt?.toFixed(2) ?? null,
-          beneficiaryId: body.beneficiaryId ?? null,
-          beneficiarySharePct: body.beneficiarySharePct?.toFixed(2) ?? null,
-          // A category B firearm is delivered in two parcels (weapon and parts
-          // apart): preset, and still editable article by article.
-          parcelCount: body.parcelCount ?? defaultParcelCount(legalCategory, categorySlug),
-        })
-        .returning({ id: products.id })
-      if (!product) throw new Error("Product insert returned no row")
+    const productId = await db
+      .transaction(async (tx) => {
+        const [product] = await tx
+          .insert(products)
+          .values({
+            sku: body.sku,
+            slug,
+            name: body.name,
+            description: body.description,
+            longDescription: body.longDescription ? sanitizeRichTextHtml(body.longDescription) : undefined,
+            categoryId: category.id,
+            subcategoryId,
+            legalCategoryId: legal.id,
+            priceHt: body.priceHt.toFixed(2),
+            vatPct: body.vatPct.toFixed(2),
+            stockQty: body.stockQty,
+            trackStock: body.trackStock,
+            // Derived, never taken from the form: a category B firearm requires
+            // paperwork whatever an admin ticks.
+            requiresLegalVerification: legalCategory !== "none",
+            featuredImageUrl: body.featuredImageUrl,
+            published: body.published,
+            audience: body.audience,
+            featured: body.featured,
+            metaTitle: body.metaTitle,
+            metaDescription: body.metaDescription,
+            costPrice: body.costPriceHt?.toFixed(2) ?? null,
+            chargesPct: body.chargesPct?.toFixed(2) ?? null,
+            chargesAmountHt: body.chargesAmountHt?.toFixed(2) ?? null,
+            beneficiaryId: body.beneficiaryId ?? null,
+            beneficiarySharePct: body.beneficiarySharePct?.toFixed(2) ?? null,
+            // A category B firearm is delivered in two parcels (weapon and parts
+            // apart): preset, and still editable article by article.
+            parcelCount: body.parcelCount ?? defaultParcelCount(legalCategory, categorySlug),
+          })
+          .returning({ id: products.id })
+        if (!product) throw new Error("Product insert returned no row")
 
-      if (variants.length > 0) await syncVariants(product.id, variants, tx)
-      await replaceProductTagsBySlug(product.id, tagSlugs, tx)
-      return product.id
-    })
+        if (variants.length > 0) await syncVariants(product.id, variants, tx)
+        await replaceProductTagsBySlug(product.id, tagSlugs, tx)
+        return product.id
+      })
+      .catch(lostCreationRace)
+    if (productId === null) {
+      return reply.code(409).send({ error: "Conflict", message: "SKU or slug already used" })
+    }
 
     return reply.code(201).send({ data: await loadAdminProduct(productId) })
   })

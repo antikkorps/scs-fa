@@ -512,6 +512,20 @@ describe("Collection weapons (story 11.2)", () => {
       expect(stored).not.toContain("javascript:")
     })
 
+    // Story 12.16n: the address is made from the name when none is given.
+    it("makes the page address from the name", async () => {
+      const { slug: _given, ...withoutSlug } = payload({ sku: `${PREFIX}auto`, name: "Test112 Pistolet à silex" })
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/admin/ancient-weapons",
+        headers: adminHeaders(),
+        payload: withoutSlug,
+      })
+      expect(res.statusCode, res.body).toBe(201)
+      created.push(res.json().data.id)
+      expect(res.json().data.slug).toBe("test112-pistolet-a-silex")
+    })
+
     it("refuses a duplicate sku or slug", async () => {
       const first = await app.inject({
         method: "POST",
