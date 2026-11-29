@@ -16,6 +16,7 @@ import {
 import { validationError } from "../http.js"
 import { deleteMediaForOwner } from "../media/service.js"
 import { replaceProductTagsBySlug } from "../products/product-tags.js"
+import { freeProductSlug, lostCreationRace } from "../products/slug.js"
 import { sanitizeRichTextHtml } from "../sanitize.js"
 
 /**
@@ -143,69 +144,75 @@ export const adminAncientWeaponRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.code(400).send({ error: "ValidationError", message: `Unknown legal category: ${legalCategory}` })
     }
 
+    const slug = body.slug ?? (await freeProductSlug(body.name))
     const [clash] = await db
       .select({ id: products.id })
       .from(products)
-      .where(sql`${products.sku} = ${body.sku} or ${products.slug} = ${body.slug}`)
+      .where(sql`${products.sku} = ${body.sku} or ${products.slug} = ${slug}`)
       .limit(1)
     if (clash) {
       return reply.code(409).send({ error: "Conflict", message: "SKU or slug already used" })
     }
 
-    const productId = await db.transaction(async (tx) => {
-      const [product] = await tx
-        .insert(products)
-        .values({
-          sku: body.sku,
-          slug: body.slug,
-          name: body.name,
-          description: body.description,
-          // Rendered with v-html on the product page, so it is sanitised here on
-          // the way in — that is the invariant the front relies on.
-          longDescription: body.longDescription ? sanitizeRichTextHtml(body.longDescription) : undefined,
-          categoryId: category.id,
-          legalCategoryId: legal.id,
-          priceHt: body.priceHt.toFixed(2),
-          // A collection piece exists in one copy — that is the whole point.
-          stockQty: 1,
-          trackStock: true,
-          requiresLegalVerification: legalCategory !== "none",
-          featuredImageUrl: body.featuredImageUrl,
-          published: body.published,
+    const productId = await db
+      .transaction(async (tx) => {
+        const [product] = await tx
+          .insert(products)
+          .values({
+            sku: body.sku,
+            slug,
+            name: body.name,
+            description: body.description,
+            // Rendered with v-html on the product page, so it is sanitised here on
+            // the way in — that is the invariant the front relies on.
+            longDescription: body.longDescription ? sanitizeRichTextHtml(body.longDescription) : undefined,
+            categoryId: category.id,
+            legalCategoryId: legal.id,
+            priceHt: body.priceHt.toFixed(2),
+            // A collection piece exists in one copy — that is the whole point.
+            stockQty: 1,
+            trackStock: true,
+            requiresLegalVerification: legalCategory !== "none",
+            featuredImageUrl: body.featuredImageUrl,
+            published: body.published,
+          })
+          .returning({ id: products.id })
+
+        await tx.insert(ancientWeapons).values({
+          productId: product.id,
+          period: body.period,
+          periodStartYear: body.periodStartYear,
+          periodEndYear: body.periodEndYear,
+          provenance: body.provenance,
+          makerName: body.makerName,
+          makerLocation: body.makerLocation,
+          condition: body.condition,
+          conditionDescription: body.conditionDescription,
+          restorationInfo: body.restorationInfo,
+          isAuthentic: body.isAuthentic,
+          expertName: body.expertName,
+          expertDate: body.expertDate,
+          historicalInfo: body.historicalInfo ?? {},
+          isUnique: true,
         })
-        .returning({ id: products.id })
 
-      await tx.insert(ancientWeapons).values({
-        productId: product.id,
-        period: body.period,
-        periodStartYear: body.periodStartYear,
-        periodEndYear: body.periodEndYear,
-        provenance: body.provenance,
-        makerName: body.makerName,
-        makerLocation: body.makerLocation,
-        condition: body.condition,
-        conditionDescription: body.conditionDescription,
-        restorationInfo: body.restorationInfo,
-        isAuthentic: body.isAuthentic,
-        expertName: body.expertName,
-        expertDate: body.expertDate,
-        historicalInfo: body.historicalInfo ?? {},
-        isUnique: true,
+        await tx.insert(productVariants).values({
+          productId: product.id,
+          skuVariant: uniqueVariantSku(body.sku),
+          // chk_variant_attrs requires at least one attribute; the label carries
+          // the meaning here since there is nothing to choose between.
+          finition: UNIQUE_VARIANT_LABEL,
+          stockQty: 1,
+          priceDeltaHt: "0",
+        })
+
+        await replaceProductTagsBySlug(product.id, tagSlugs, tx)
+        return product.id
       })
-
-      await tx.insert(productVariants).values({
-        productId: product.id,
-        skuVariant: uniqueVariantSku(body.sku),
-        // chk_variant_attrs requires at least one attribute; the label carries
-        // the meaning here since there is nothing to choose between.
-        finition: UNIQUE_VARIANT_LABEL,
-        stockQty: 1,
-        priceDeltaHt: "0",
-      })
-
-      await replaceProductTagsBySlug(product.id, tagSlugs, tx)
-      return product.id
-    })
+      .catch(lostCreationRace)
+    if (productId === null) {
+      return reply.code(409).send({ error: "Conflict", message: "SKU or slug already used" })
+    }
 
     const weapon = await loadAdminWeapon(productId)
     return reply.code(201).send({ data: weapon })

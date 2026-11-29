@@ -104,6 +104,41 @@ describe("admin product form (story 7.5a)", () => {
     expect(options).not.toContain("Gun Art")
   })
 
+  // Story 12.16n: the API makes the address from the name; nobody types a slug.
+  it("asks for no slug on a new product", async () => {
+    const wrapper = await mountNew()
+    const labels = wrapper.findAll(".field__label").map((label) => label.text())
+    expect(labels.some((label) => /slug|adresse/i.test(label))).toBe(false)
+  })
+
+  it("shows an existing product's page address, read only", async () => {
+    const wrapper = await mountEdit()
+    const link = wrapper.find('a[href="/boutique/carabine"]')
+    expect(link.text()).toBe("/boutique/carabine")
+    expect(wrapper.find('input[value="carabine"]').exists()).toBe(false)
+  })
+
+  it("sends no slug when creating", async () => {
+    const wrapper = await mountNew()
+    await flushPromises()
+    apiMock.mockResolvedValueOnce({ data: { ...DETAIL, id: "p2" } })
+    await wrapper.find(".btn-primary").trigger("click")
+    await flushPromises()
+    const post = apiMock.mock.calls.find(([url, options]) => url === "/admin/products" && options?.method === "POST")
+    expect(post).toBeDefined()
+    expect(post?.[1].body).not.toHaveProperty("slug")
+  })
+
+  it("gives the address of an unpublished product as text: its page is not online", async () => {
+    apiMock.mockImplementation((url: string) =>
+      url === "/admin/products/p1" ? Promise.resolve({ data: { ...DETAIL, published: false } }) : routeApi(url),
+    )
+    const wrapper = await mountEdit()
+    await flushPromises()
+    expect(wrapper.find('a[href="/boutique/carabine"]').exists()).toBe(false)
+    expect(wrapper.find(".address").text()).toBe("/boutique/carabine")
+  })
+
   // Story 12.15a — the subcategory, among the chosen category's only.
   describe("subcategory", () => {
     const select = (wrapper: Awaited<ReturnType<typeof mountEdit>>) => wrapper.find('select[name="subcategorySlug"]')

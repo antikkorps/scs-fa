@@ -383,7 +383,8 @@ const historicalInfoSchema = z.object({
 
 export const createAncientWeaponSchema = z.object({
   sku: z.string().trim().min(1).max(100),
-  slug: categorySlugSchema.refine(isFreeProductSlug, RESERVED_PRODUCT_SLUG_MESSAGE),
+  // Story 12.16n: made from the name by the API when absent.
+  slug: categorySlugSchema.refine(isFreeProductSlug, RESERVED_PRODUCT_SLUG_MESSAGE).optional(),
   name: z.string().trim().min(1).max(255),
   description: z.string().trim().max(1000).optional(),
   // The client asked for roughly thirty lines telling the weapon's story, so
@@ -1027,7 +1028,8 @@ export const productVariantSchema = z
 const productBaseSchema = z
   .object({
     sku: z.string().trim().min(1).max(100),
-    slug: productSlugSchema,
+    // Story 12.16n: made from the name by the API when absent.
+    slug: productSlugSchema.optional(),
     name: z.string().trim().min(1).max(255),
     description: optionalText(1000),
     longDescription: optionalText(20000),
