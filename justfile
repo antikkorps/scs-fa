@@ -58,15 +58,25 @@ seed-demo:
 
 # Caddy reads its Caddyfile through a single-file mount: `git pull` replaces the
 # file, the running Caddy keeps the old one, so it is recreated when they differ.
+# The server has 3.8 GB and the running site uses about 2 (2026-11-28: building every image at
+# once ran it out of memory, a hard reboot): ClamAV and Umami step aside during the builds, which
+# run one at a time. They come back as they were (`start`) right after, or as soon as a step fails.
 # Update (audit 2026-11-15, M2 + M4): fast-forward only; keep the running images as :previous
 # (`just rollback`); refresh the base images and build BEFORE touching the database (a failed
 # build leaves it as it was); check .env; back the database up; migrate; restart.
 update:
+    #!/usr/bin/env bash
+    set -euo pipefail
     git pull --ff-only
-    -docker image tag scs-api:latest scs-api:previous
-    -docker image tag scs-web:latest scs-web:previous
+    docker image tag scs-api:latest scs-api:previous || true
+    docker image tag scs-web:latest scs-web:previous || true
     {{ compose }} pull --ignore-buildable
-    {{ compose }} --profile migrate --profile env-check build --pull
+    trap '{{ compose }} start clamav umami' EXIT
+    {{ compose }} stop clamav umami
+    for service in api web backup migrate env-check; do
+        {{ compose }} --profile migrate --profile env-check build --pull "$service"
+    done
+    {{ compose }} start clamav umami
     {{ compose }} --profile env-check run --rm env-check
     {{ compose }} run --rm backup backup.sh
     {{ compose }} --profile migrate run --rm --build migrate

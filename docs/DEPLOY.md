@@ -322,6 +322,15 @@ after it? `just rollback` puts the `:previous` images back (migrations only add,
 so the previous code runs on the migrated schema; otherwise restore the dump the
 update just took, § 6). Run it even without code changes, monthly, to pick up
 the base images' security fixes.
+Our images build **one at a time, with ClamAV and Umami stopped** meanwhile: the
+server has 3.8 GB and the running site uses about 2, and on 2026-11-28 building
+them all at once ran it out of memory, froze SSH and took a hard reboot from the
+IONOS panel. Swap is 6 GB since (`/swapfile` + `/swapfile2`, in `/etc/fstab`).
+ClamAV and Umami are started again, as they were, right after the builds or as
+soon as a step fails; meanwhile a legal document uploaded stays "pending"
+(unscanned, it needs a re-scan) and visits are not counted. ⚠️ A hard reboot
+during the builds runs no clean-up, and a stopped container stays stopped after
+it: run `just up` once the server is back.
 The migrate image is rebuilt every time (`--build`): without it, compose reuses
 the image of the first deploy, whose `drizzle/` folder predates every later
 migration — the new API would then start on the old schema.

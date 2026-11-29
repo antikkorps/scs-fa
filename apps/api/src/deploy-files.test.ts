@@ -103,7 +103,8 @@ describe("justfile — the whole .env is checked before anything starts", () => 
   // The update builds images first (nothing touched yet), then checks .env
   // before the backup, the migration and the restart.
   it("update runs env-check before anything touches the database or the running stack", () => {
-    const lines = recipe(JUSTFILE, "update")
+    // The trap only runs when the script ends: it is not a step of the update.
+    const lines = recipe(JUSTFILE, "update").filter((line) => !line.startsWith("trap "))
     const check = lines.findIndex((line) => line.includes("--profile env-check run --rm"))
     const firstTouch = lines.findIndex((line) => /backup\.sh|--profile migrate run|up -d/.test(line))
     expect(check).toBeGreaterThan(-1)
@@ -136,7 +137,37 @@ describe("justfile — the update procedure", () => {
   const position = (fragment: string) => update().findIndex((line) => line.includes(fragment))
 
   it("only fast-forwards: a diverged server checkout stops the update", () => {
-    expect(update()[0]).toBe("git pull --ff-only")
+    expect(update().slice(0, 3)).toEqual(["#!/usr/bin/env bash", "set -euo pipefail", "git pull --ff-only"])
+  })
+
+  // 2026-11-28: on the 3.8 GB server, building every image at once beside the
+  // running site ran it out of memory; SSH froze and it took a hard reboot.
+  it("builds every image of the stack one at a time, with ClamAV and Umami stopped", () => {
+    const buildable = COMPOSE.split("\n").flatMap((line, index, all) => {
+      if (line !== "    build:") return []
+      const service = all
+        .slice(0, index)
+        .reverse()
+        .find((previous) => /^ {2}[a-z][\w-]*:$/.test(previous))
+      return service ? [service.trim().slice(0, -1)] : []
+    })
+    const loop = update().find((line) => line.startsWith("for service in ")) ?? ""
+    expect(loop.replace("for service in ", "").replace("; do", "").split(" ").sort()).toEqual(buildable.sort())
+    expect(update()[position("for service in ") + 1]).toContain('build --pull "$service"')
+    expect(position("stop clamav umami")).toBeGreaterThan(-1)
+    expect(position("stop clamav umami")).toBeLessThan(position("for service in "))
+  })
+
+  // `start`, not `up -d`: after a failed build, the stopped containers come back
+  // as they were, not recreated on the freshly pulled images before any backup.
+  it("brings ClamAV and Umami back as they were even when a step fails", () => {
+    const trap = position("trap ")
+    expect(update()[trap]).toBe("trap '{{ compose }} start clamav umami' EXIT")
+    expect(trap).toBeLessThan(position("stop clamav umami"))
+  })
+
+  it("restarts them as soon as the builds are done, so they load during the backup", () => {
+    expect(update()[position("done") + 1]).toBe("{{ compose }} start clamav umami")
   })
 
   it("keeps the running images as :previous, then refreshes the base images before anything else", () => {
@@ -158,7 +189,7 @@ describe("justfile — the update procedure", () => {
   // it alone (same image, same compose config) — a Caddy fix never shipped.
   it("recreates Caddy after the restart when the Caddyfile it reads differs from the checkout", () => {
     const check = position("cat /etc/caddy/Caddyfile")
-    expect(check).toBeGreaterThan(position("up -d"))
+    expect(check).toBeGreaterThan(update().indexOf("{{ compose }} up -d"))
     expect(update()[check]).toContain("cmp -s - Caddyfile")
     expect(update()[check]).toContain("up -d --force-recreate --no-deps caddy")
   })
@@ -172,6 +203,22 @@ describe("justfile — the update procedure", () => {
 
 // Audit 2026-11-15, M3: one flat network let ClamAV — a C parser fed hostile
 // files — or the front reach Postgres, and gave every container the internet.
+// 2026-11-28: Umami listens on IPv4 only, and `localhost` resolves to ::1 in its
+// container: the check was refused and Docker marked a working Umami unhealthy.
+describe("docker-compose.prod.yml — Umami", () => {
+  it("checks its health on the IPv4 loopback it listens on", () => {
+    const check = serviceBlock(COMPOSE, "umami").find((line) => line.trim().startsWith("test:")) ?? ""
+    expect(check).toContain("http://127.0.0.1:3000/api/heartbeat")
+    expect(check).not.toContain("localhost")
+  })
+
+  it("lets neither Umami nor its Prisma call home", () => {
+    expect(environmentKeys(serviceBlock(COMPOSE, "umami"))).toEqual(
+      expect.arrayContaining(["DISABLE_TELEMETRY", "DISABLE_UPDATES", "CHECKPOINT_DISABLE"]),
+    )
+  })
+})
+
 describe("docker-compose.prod.yml — network segmentation", () => {
   const networksOf = (service: string) => {
     const line = serviceBlock(COMPOSE, service).find((l) => l.trim().startsWith("networks:")) ?? ""
