@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { MAX_CATALOG_IMPORT_FILE_BYTES, slugify, uuidParamSchema } from "@armurier/shared"
-import { readSpreadsheet, SpreadsheetError } from "@armurier/shared/spreadsheet"
+import { readSpreadsheetLayout, SpreadsheetError } from "@armurier/shared/spreadsheet"
 import { and, desc, eq } from "drizzle-orm"
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify"
 import { z } from "zod"
@@ -72,7 +72,8 @@ async function readUpload(request: FastifyRequest, reply: FastifyReply): Promise
 /** Parse + plan, turning file-level problems into a 400. */
 async function planFromUpload(upload: Upload, options: PlanOptions, reply: FastifyReply): Promise<ImportPlan | null> {
   try {
-    return await planCatalogImport(await readSpreadsheet(upload.bytes), options)
+    const { table, hiddenLines } = await readSpreadsheetLayout(upload.bytes)
+    return await planCatalogImport(table, options, hiddenLines)
   } catch (err) {
     if (err instanceof SpreadsheetError || err instanceof ImportFileError) {
       await reply.code(400).send({ error: "BadRequest", message: err.message })

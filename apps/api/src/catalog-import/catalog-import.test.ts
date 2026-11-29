@@ -24,6 +24,7 @@ import {
 import { SafeFetchError } from "../net/safe-fetch.js"
 import { signIn } from "../test/sign-in.js"
 import { processCatalogImageBatch } from "./images.js"
+import { planCatalogImport } from "./service.js"
 
 const PASSWORD = "MotDePasseTresLong123!"
 const BASE = "/api/admin/catalog-imports"
@@ -167,6 +168,7 @@ describe("admin catalogue import (story 12.2)", () => {
       publish: 0,
       unpublish: 0,
       archive: 0,
+      hidden: 0,
     })
     expect(data).not.toHaveProperty("suppliersToCreate")
     // Skipped rows are not echoed back.
@@ -181,6 +183,27 @@ describe("admin catalogue import (story 12.2)", () => {
 
     const known = await db.select({ name: suppliers.name }).from(suppliers).where(like(suppliers.name, "Testcatimp%"))
     expect(known.map((supplier) => supplier.name)).not.toContain(UNKNOWN_SUPPLIER)
+  })
+
+  // Fred, 2026-11-29: a filter hid all but 15 rows, and the import read the others too.
+  it("warns about a row to import that Excel hides, and counts them", async () => {
+    const table = await readSpreadsheet(
+      sheet([
+        row({ supplierSku: "SHOWN" }),
+        row({ supplierSku: "FILTERED-OUT" }),
+        row({ supplierSku: "FILTERED-NO", import: "non" }),
+        row({ supplierSku: "FILTERED-BAD", legalCategory: "" }),
+      ]),
+    )
+    const plan = await planCatalogImport(table, { overwrite: false, archiveMissing: false }, [3, 4, 5])
+    const byLine = new Map(plan.rows.map((planned) => [planned.line, planned]))
+    expect(byLine.get(3)?.warnings.join()).toMatch(/masquée dans Excel.*importée quand même/)
+    expect(byLine.get(2)?.warnings.join()).not.toMatch(/masquée/)
+    // Hidden and in error: read, but left out like any row in error.
+    expect(byLine.get(5)?.warnings.join()).toMatch(/masquée dans Excel.*lue quand même/)
+    expect(byLine.get(5)?.warnings.join()).not.toMatch(/importée/)
+    // A hidden row marked « non » is not read: nothing to say.
+    expect(plan.summary.hidden).toBe(2)
   })
 
   it("refuses a file without the required columns, and a file that is not a spreadsheet", async () => {

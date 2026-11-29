@@ -399,6 +399,8 @@ export interface CatalogImportPreview {
     publish: number
     unpublish: number
     archive: number
+    /** Rows marked « oui » that Excel hides (a filter): read all the same. */
+    hidden: number
   }
   /** At most 500 listed; `summary.archive` is the exact count. */
   toArchive: CatalogArchiveRow[]

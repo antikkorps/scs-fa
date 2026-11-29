@@ -108,6 +108,8 @@ export interface ImportPlan {
     invalid: number
     skipped: number
     images: number
+    /** Rows marked « oui » that Excel hides (a filter): read all the same. */
+    hidden: number
     /** Rows whose "Actif" puts the product online / takes it off. */
     publish: number
     unpublish: number
@@ -129,6 +131,7 @@ const productKey = (supplierId: string, ref: string) => `${supplierId}|${normali
 export async function planCatalogImport(
   table: string[][],
   { overwrite, archiveMissing }: PlanOptions,
+  hiddenLines: readonly number[] = [],
 ): Promise<ImportPlan> {
   const { rows: parsed, missingColumns } = parseCatalogImportTable(table)
   if (missingColumns.length > 0) {
@@ -361,6 +364,7 @@ export async function planCatalogImport(
     }
   }
 
+  const hidden = flagHiddenRows(rows, hiddenLines)
   const count = (a: ImportAction) => rows.filter((r) => r.action === a).length
   const publishing = rows.filter((r) => r.action === "create" || r.action === "update")
   return {
@@ -375,8 +379,28 @@ export async function planCatalogImport(
       publish: publishing.filter((r) => r.data?.active === true && !(r.existing?.published ?? false)).length,
       unpublish: publishing.filter((r) => r.data?.active === false && r.existing?.published === true).length,
       archive: toArchive.length,
+      hidden,
     },
   }
+}
+
+/**
+ * Fred, 2026-11-29: an Excel filter only hides rows, it does not take them out
+ * of the file. A row marked « oui » that the admin cannot see is read all the
+ * same, and imported unless it is in error: say so on the row, and count them
+ * for the warning at the top.
+ */
+function flagHiddenRows(rows: ImportPlanRow[], hiddenLines: readonly number[]): number {
+  const hidden = new Set(hiddenLines)
+  const flagged = rows.filter((row) => row.action !== "skipped" && hidden.has(row.line))
+  for (const row of flagged) {
+    row.warnings.push(
+      row.action === "invalid"
+        ? "Ligne masquée dans Excel (filtre ou ligne masquée) : lue quand même, écartée pour ses erreurs"
+        : "Ligne masquée dans Excel (filtre ou ligne masquée) : elle sera importée quand même",
+    )
+  }
+  return flagged.length
 }
 
 export interface CommitResult {

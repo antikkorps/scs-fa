@@ -2,7 +2,7 @@ import { crc32, deflateRawSync } from "node:zlib"
 import ExcelJS from "exceljs"
 import { describe, expect, it } from "vitest"
 import { CATALOG_IMPORT_COLUMNS } from "./catalog-import.js"
-import { addCatalogSheet, readSpreadsheet, SpreadsheetError } from "./spreadsheet.js"
+import { addCatalogSheet, readSpreadsheet, readSpreadsheetLayout, SpreadsheetError } from "./spreadsheet.js"
 
 async function xlsx(build: (ws: ExcelJS.Worksheet, wb: ExcelJS.Workbook) => void): Promise<Uint8Array> {
   const wb = new ExcelJS.Workbook()
@@ -106,6 +106,24 @@ function zipOf(entries: { name: string; data: Uint8Array; declaredSize?: number 
   end.writeUInt32LE(offset, 16)
   return new Uint8Array(Buffer.concat([...locals, directory, end]))
 }
+
+// Fred, 2026-11-29: he filtered his sheet down to 15 rows, but the import read
+// the rows the filter hid too. An Excel filter saves the rows it hides as hidden.
+describe("readSpreadsheetLayout — hidden rows", () => {
+  it("names the lines Excel hides, by the number Excel shows", async () => {
+    const file = await xlsx((ws) => {
+      for (const ref of ["h", "a", "b", "c"]) ws.addRow([ref])
+      ws.getRow(2).hidden = true
+      ws.getRow(4).hidden = true
+    })
+    expect(await readSpreadsheetLayout(file)).toEqual({ table: [["h"], ["a"], ["b"], ["c"]], hiddenLines: [2, 4] })
+  })
+
+  it("hides nothing in a CSV, which has no such thing", async () => {
+    const csv = new TextEncoder().encode("h\na\n")
+    expect(await readSpreadsheetLayout(csv)).toEqual({ table: [["h"], ["a"]], hiddenLines: [] })
+  })
+})
 
 describe("readSpreadsheet — zip bombs", () => {
   it("refuses a workbook that inflates past the size budget", async () => {

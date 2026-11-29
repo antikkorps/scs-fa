@@ -7,6 +7,7 @@ import type {
 } from "~/types/admin"
 import {
   apiErrorMessage,
+  errorKinds,
   exportSupplierLabel,
   filterPreviewRows,
   IMPORT_ACTION_META,
@@ -87,6 +88,7 @@ const counts = computed(() => previewFilterCounts(preview.value?.rows ?? []))
 const filtered = computed(() => filterPreviewRows(preview.value?.rows ?? [], filter.value))
 const toWrite = computed(() => (preview.value ? preview.value.summary.create + preview.value.summary.update : 0))
 const toArchive = computed(() => preview.value?.summary.archive ?? 0)
+const kinds = computed(() => errorKinds(preview.value?.rows ?? []))
 const commitLabel = computed(() => {
   const parts = [
     toWrite.value > 0 ? `Importer ${plural(toWrite.value, "produit")}` : "",
@@ -295,6 +297,8 @@ async function retry(id: string) {
         </li>
         <li v-if="preview.archiveMissing"><span class="stats__n bad">{{ preview.summary.archive }}</span> à archiver</li>
       </ul>
+
+      <AdminImportAlerts :hidden="preview.summary.hidden" :kinds="kinds" />
 
       <details v-if="preview.summary.archive" class="notice archive" open>
         <summary>
