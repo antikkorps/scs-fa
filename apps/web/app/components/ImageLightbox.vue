@@ -2,11 +2,13 @@
 // Accessible, dependency-free full-size image overlay. Controlled with v-model:
 //   <ImageLightbox v-model="open" :image="artworkImage(…)" :alt="title" />
 // Closes on Escape, on backdrop click, and on the close button; locks body
-// scroll and moves focus to the close button while open.
+// scroll and moves focus to the close button while open, then gives it back.
+// With a `position` (story 12.16o, a product's gallery) it also browses:
+// previous/next buttons and arrow keys, the parent owning the index.
 import { IMAGE_SIZES, type ImageSource } from "~/utils/format"
 
 const open = defineModel<boolean>({ default: false })
-defineProps<{
+const props = defineProps<{
   /** From `artworkImage()`: every width and format, plus the placeholder if it fails. */
   image: ImageSource
   alt: string
@@ -16,7 +18,14 @@ defineProps<{
    * reproduction stake and a blocked context menu would just annoy.
    */
   protect?: boolean
+  /** Which photo of how many: shows the counter and the previous/next controls. */
+  position?: { index: number; count: number }
 }>()
+const emit = defineEmits<{ previous: []; next: [] }>()
+
+const browsable = computed(() => (props.position?.count ?? 1) > 1)
+// Whatever opened the overlay gets the focus back when it closes.
+let opener: HTMLElement | null = null
 
 const closeBtn = ref<HTMLButtonElement | null>(null)
 
@@ -24,13 +33,19 @@ function close() {
   open.value = false
 }
 
-function onKeydown(e: KeyboardEvent) {
-  if (e.key === "Escape") close()
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape") close()
+  if (!browsable.value) return
+  if (event.key === "ArrowLeft") emit("previous")
+  if (event.key === "ArrowRight") emit("next")
 }
 
 watch(open, async (isOpen) => {
   if (!import.meta.client) return
   if (isOpen) {
+    // <body> when the browser did not focus the clicked control (Safari).
+    const focused = document.activeElement
+    opener = focused instanceof HTMLElement && focused !== document.body ? focused : null
     document.body.style.overflow = "hidden"
     window.addEventListener("keydown", onKeydown)
     await nextTick()
@@ -38,6 +53,8 @@ watch(open, async (isOpen) => {
   } else {
     document.body.style.overflow = ""
     window.removeEventListener("keydown", onKeydown)
+    opener?.focus()
+    opener = null
   }
 })
 
@@ -63,6 +80,15 @@ onBeforeUnmount(() => {
           :protect="protect"
           loading="eager"
         />
+        <template v-if="browsable && position">
+          <button type="button" class="lb__nav lb__prev" aria-label="Photo précédente" @click="emit('previous')">
+            <span aria-hidden="true">‹</span>
+          </button>
+          <button type="button" class="lb__nav lb__next" aria-label="Photo suivante" @click="emit('next')">
+            <span aria-hidden="true">›</span>
+          </button>
+          <p class="lb__count" aria-live="polite">{{ position.index + 1 }} / {{ position.count }}</p>
+        </template>
       </div>
     </Transition>
   </Teleport>
@@ -109,6 +135,43 @@ onBeforeUnmount(() => {
 .lb__close:hover {
   color: var(--brass);
   border-color: var(--brass);
+}
+
+.lb__nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-2xl);
+  line-height: 1;
+  color: var(--paper);
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--ink-line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.lb__nav:hover,
+.lb__nav:focus-visible {
+  color: var(--brass);
+  border-color: var(--brass);
+}
+.lb__prev {
+  left: clamp(0.5rem, 2vw, 1.5rem);
+}
+.lb__next {
+  right: clamp(0.5rem, 2vw, 1.5rem);
+}
+.lb__count {
+  position: absolute;
+  bottom: clamp(0.75rem, 3vw, 1.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  color: var(--paper-dim);
+  font-size: var(--fs-sm);
 }
 
 .lb-enter-active,

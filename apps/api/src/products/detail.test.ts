@@ -3,7 +3,15 @@ import type { FastifyInstance } from "fastify"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { buildApp } from "../app.js"
 import { db } from "../db/client.js"
-import { legalCategories, productCategories, productSubcategories, products, productVariants } from "../db/schema.js"
+import {
+  legalCategories,
+  media,
+  productCategories,
+  productSubcategories,
+  products,
+  productVariants,
+} from "../db/schema.js"
+import { mediaUrl } from "../media/service.js"
 
 const SKU_PREFIX = "TEST22-"
 
@@ -122,8 +130,39 @@ describe("GET /api/products/:id", () => {
   })
 
   afterAll(async () => {
+    // No foreign key reaches the polymorphic media table: its rows go by hand.
+    await db.delete(media).where(eq(media.ownerId, publishedId))
     await db.delete(products).where(like(products.sku, `${SKU_PREFIX}%`))
     await app.close()
+  })
+
+  // Story 12.16o: every photo, in the gallery's order, for the product page.
+  it("lists the product's photos in the gallery's order", async () => {
+    const photo = (position: number, alt: string) => ({
+      ownerType: "product" as const,
+      ownerId: publishedId,
+      position,
+      alt,
+      widths: [480, 960],
+      width: 1200,
+      height: 800,
+    })
+    const [second, first] = await db
+      .insert(media)
+      .values([photo(1, "Côté droit"), photo(0, "Vue de face")])
+      .returning({ id: media.id })
+
+    const body = (await app.inject({ method: "GET", url: `/api/products/${publishedId}` })).json()
+
+    expect(body.images).toEqual([
+      { url: mediaUrl(first?.id as string, 960), alt: "Vue de face", width: 1200, height: 800 },
+      { url: mediaUrl(second?.id as string, 960), alt: "Côté droit", width: 1200, height: 800 },
+    ])
+  })
+
+  it("lists no photo for a product without one", async () => {
+    const body = (await app.inject({ method: "GET", url: `/api/products/${accessoryId}` })).json()
+    expect(body.images).toEqual([])
   })
 
   it("returns 200 with the full product detail", async () => {
