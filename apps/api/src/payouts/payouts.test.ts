@@ -19,6 +19,7 @@ import {
   refunds,
   users,
 } from "../db/schema.js"
+import { env } from "../env.js"
 import { recordOrderFinancials } from "../margins/record.js"
 import { signIn } from "../test/sign-in.js"
 import { settlePayoutsForOrder } from "./service.js"
@@ -372,19 +373,30 @@ describe("beneficiary payouts (story 11.10)", () => {
         .set(figures)
         .where(like(products.sku, `${PREFIX}%`))
 
-    afterAll(() => setFigures({ costPrice: "0.00", chargesAmountHt: "0.00" }))
+    // The suite runs at 0 % for round figures; this block uses the house rate.
+    // Safe because vitest gives each test file its own `env` (isolation on).
+    const suiteRate = env.AFTER_SALES_PROVISION_PCT
+    beforeAll(() => {
+      env.AFTER_SALES_PROVISION_PCT = 2
+    })
+    afterAll(async () => {
+      env.AFTER_SALES_PROVISION_PCT = suiteRate
+      await setFigures({ costPrice: "0.00", chargesAmountHt: "0.00" })
+    })
 
-    it("takes the purchase price and the charges off the sale", async () => {
+    // The after-sales provision (2 % by default, Fred 2026-11-29) is a cost of the sale too.
+    it("takes the purchase price, the charges and the after-sales provision off the sale", async () => {
       await setFigures({ costPrice: "750.00", chargesAmountHt: "50.00" })
       const id = await placeOrder(1000)
-      expect(await payoutsOf(id)).toMatchObject([{ baseHt: "200.00", amountHt: "20.00", sharePct: "10.00" }])
+      // 1 000 − 750 − 50 − 20 (2 %) = 180.
+      expect(await payoutsOf(id)).toMatchObject([{ baseHt: "180.00", amountHt: "18.00", sharePct: "10.00" }])
     })
 
     it("counts the VIP discount out of the margin, and the quantity in", async () => {
       await setFigures({ costPrice: "750.00", chargesAmountHt: "50.00" })
-      // 2 × 1 000 − 100 of discount − 2 × 750 − 2 × 50 = 300.
+      // 2 × 1 000 − 100 of discount − 2 × 750 − 2 × 50 − 38 (2 % of 1 900) = 262.
       const id = await placeOrder(1000, 2, 100)
-      expect(await payoutsOf(id)).toMatchObject([{ baseHt: "300.00", amountHt: "30.00" }])
+      expect(await payoutsOf(id)).toMatchObject([{ baseHt: "262.00", amountHt: "26.20" }])
     })
 
     it("owes nothing on a sale whose purchase price nobody entered, and keeps its figures", async () => {
@@ -392,7 +404,14 @@ describe("beneficiary payouts (story 11.10)", () => {
       const id = await placeOrder(1000)
       expect(await payoutsOf(id)).toHaveLength(0)
       const [line] = await db.select().from(orderLineCosts).where(eq(orderLineCosts.orderId, id))
-      expect(line).toMatchObject({ saleHt: "1000.00", costHt: null, chargesHt: "50.00", qty: 1, variantId })
+      expect(line).toMatchObject({
+        saleHt: "1000.00",
+        costHt: null,
+        chargesHt: "50.00",
+        afterSalesHt: "20.00",
+        qty: 1,
+        variantId,
+      })
     })
 
     it("freezes the purchase price at the sale", async () => {
@@ -401,7 +420,7 @@ describe("beneficiary payouts (story 11.10)", () => {
       await setFigures({ costPrice: "100.00", chargesAmountHt: "0.00" })
       await db.update(orders).set({ paymentStatus: "received" }).where(eq(orders.id, id))
       await settlePayoutsForOrder(id)
-      expect(await payoutsOf(id)).toMatchObject([{ baseHt: "200.00", amountHt: "20.00", status: "due" }])
+      expect(await payoutsOf(id)).toMatchObject([{ baseHt: "180.00", amountHt: "18.00", status: "due" }])
     })
 
     it("gives each line its own figures, even with the same article twice", async () => {
@@ -414,7 +433,7 @@ describe("beneficiary payouts (story 11.10)", () => {
         { variantId, qty: 2, priceHt: 1000, discountHt: 100, name: "Article de test" },
       ])
       const bases = (await payoutsOf(id)).map((row) => row.baseHt).sort()
-      expect(bases).toEqual(["200.00", "300.00"])
+      expect(bases).toEqual(["180.00", "262.00"])
       const sales = (await db.select().from(orderLineCosts).where(eq(orderLineCosts.orderId, id))).map(
         (row) => row.saleHt,
       )
@@ -428,8 +447,8 @@ describe("beneficiary payouts (story 11.10)", () => {
         .from(products)
         .where(like(products.sku, `${PREFIX}%`))
       const res = await asAdmin("GET", `/api/admin/products/${product?.id}`)
-      // 1 000 − 750 − 50 = 200 ; 10 % of it = 20 ; 200 − 20 = 180.
-      expect(res.json().data.profitability).toMatchObject({ payoutHt: 20, marginHt: 180 })
+      // 1 000 − 750 − 50 − 20 (SAV) = 180 ; 10 % of it = 18 ; 180 − 18 = 162.
+      expect(res.json().data.profitability).toMatchObject({ afterSalesHt: 20, payoutHt: 18, marginHt: 162 })
     })
 
     // The shop sells an artist's prints on his behalf: his share stays on the price.

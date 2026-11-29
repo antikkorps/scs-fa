@@ -22,6 +22,11 @@ export interface ProfitabilityInput {
   chargesAmountHt?: number | null
   /** Fallback used when the article carries neither charge field. */
   defaultChargesPct?: number | null
+  /**
+   * After-sales provision, as a share of the selling price (Fred, 2026-11-29:
+   * ~6 returns a year at 70 € HT, about 2 % of the turnover).
+   */
+  afterSalesPct?: number | null
   /** Share owed to a third party. */
   beneficiarySharePct?: number | null
   /**
@@ -35,8 +40,9 @@ export interface Profitability {
   priceHt: number
   costPriceHt: number
   chargesHt: number
+  afterSalesHt: number
   payoutHt: number
-  /** priceHt − cost − charges − payout. Negative when the article loses money. */
+  /** priceHt − cost − charges − after-sales provision − payout. Negative when the article loses money. */
   marginHt: number
   /** Margin as a share of the selling price; 0 when the price is 0. */
   marginPct: number
@@ -66,6 +72,11 @@ export function resolveChargesHt(priceHt: number, input: ProfitabilityInput): nu
   return round2((priceHt * clampPct(input.defaultChargesPct)) / 100)
 }
 
+/** The after-sales provision on a selling price: a missing or absurd rate counts as none. */
+export function afterSalesHt(priceHt: number, ratePct: number | null | undefined): number {
+  return round2((Math.max(priceHt, 0) * clampPct(ratePct)) / 100)
+}
+
 /** The advisor is paid on the margin: nothing on a loss, nor while the cost is unknown. */
 function advisorShareBase(beforeShareHt: number, costUnknown: boolean): number {
   return costUnknown ? 0 : Math.max(beforeShareHt, 0)
@@ -77,7 +88,8 @@ export function computeProfitability(input: ProfitabilityInput): Profitability {
   const costUnknown = input.costPriceHt === null || input.costPriceHt === undefined
   const costPriceHt = round2(Math.max(input.costPriceHt ?? 0, 0))
   const chargesHt = resolveChargesHt(priceHt, input)
-  const beforeShareHt = round2(priceHt - costPriceHt - chargesHt)
+  const provisionHt = afterSalesHt(priceHt, input.afterSalesPct)
+  const beforeShareHt = round2(priceHt - costPriceHt - chargesHt - provisionHt)
   const shareBaseHt = input.shareOn === "margin" ? advisorShareBase(beforeShareHt, costUnknown) : priceHt
   const payoutHt = round2((shareBaseHt * clampPct(input.beneficiarySharePct)) / 100)
   const marginHt = round2(beforeShareHt - payoutHt)
@@ -86,6 +98,7 @@ export function computeProfitability(input: ProfitabilityInput): Profitability {
     priceHt,
     costPriceHt,
     chargesHt,
+    afterSalesHt: provisionHt,
     payoutHt,
     marginHt,
     marginPct: priceHt > 0 ? round2((marginHt / priceHt) * 100) : 0,

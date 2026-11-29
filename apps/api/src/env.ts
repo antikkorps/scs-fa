@@ -141,6 +141,11 @@ const envSchema = z.object({
   // setting, like the commission rate above.
   DEFAULT_CHARGES_PCT: z.coerce.number().min(0).max(100).default(0),
 
+  // After-sales provision (Fred, 2026-11-29): about 6 returns a year at 70 € HT,
+  // spread over the sales, is ~2 % of the turnover. Percent of every sold line,
+  // taken off the margin before the advisor's share and Franck's commission.
+  AFTER_SALES_PROVISION_PCT: z.coerce.number().min(0).max(100).default(2),
+
   // The e-mail provider behind SMTP_HOST (story 12.7c): picks the adapter that
   // tags each e-mail with our tracking id and reads its delivery reports
   // (src/email-delivery/). Unset = no tracking header, the webhook answers 503.

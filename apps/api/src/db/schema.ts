@@ -2122,6 +2122,8 @@ export const orderLineCosts = pgTable(
     saleHt: decimal("sale_ht", { precision: 10, scale: 2 }).notNull(),
     costHt: decimal("cost_ht", { precision: 10, scale: 2 }),
     chargesHt: decimal("charges_ht", { precision: 10, scale: 2 }).notNull(),
+    /** After-sales provision (Fred, 2026-11-29); 0 on the sales frozen before it. */
+    afterSalesHt: decimal("after_sales_ht", { precision: 10, scale: 2 }).notNull().default("0"),
     createdAt: timestamp("created_at").defaultNow(),
   },
   (t) => [

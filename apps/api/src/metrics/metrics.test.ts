@@ -65,7 +65,7 @@ describe("admin metrics API (Story 7.3)", () => {
   /** The figures frozen on an order's only line when it was placed. */
   async function freezeLine(
     orderId: string,
-    line: { saleHt: string; costHt: string | null; chargesHt: string; variantId?: string },
+    line: { saleHt: string; costHt: string | null; chargesHt: string; afterSalesHt?: string; variantId?: string },
   ) {
     await db.insert(orderLineCosts).values({ orderId, label: `Article ${orderId.slice(0, 4)}`, qty: 1, ...line })
   }
@@ -166,9 +166,10 @@ describe("admin metrics API (Story 7.3)", () => {
     const outside = await insertOrder("1000.00", "received", "2025-01-05") // outside the period
     unknownCostOrder = b
 
-    // Margins: a earns 100, f earns 80 of which the advisor takes 10 %, b's cost
-    // is unknown. The unpaid, refunded and out-of-period sales count for nothing.
-    await freezeLine(a, { saleHt: "200.00", costHt: "100.00", chargesHt: "0.00" })
+    // Margins: a earns 96 (4 of after-sales provision), f earns 80 of which the
+    // advisor takes 10 %, b's cost is unknown. The unpaid, refunded and
+    // out-of-period sales count for nothing.
+    await freezeLine(a, { saleHt: "200.00", costHt: "100.00", chargesHt: "0.00", afterSalesHt: "4.00" })
     await freezeLine(b, { saleHt: "100.00", costHt: null, chargesHt: "0.00" })
     await freezeLine(f, { saleHt: "160.00", costHt: "60.00", chargesHt: "20.00" })
     for (const id of [pending, refunded, outside]) {
@@ -224,8 +225,8 @@ describe("admin metrics API (Story 7.3)", () => {
   // advisor has his share — not 5 % of the takings.
   it("computes the 5 % commission on the margin left after the advisor, net of refunds", async () => {
     const { data } = (await get(`/api/admin/metrics?from=${FROM}&to=${TO}`)).json()
-    // a: 100 × 200/240 left = 83.33 ; f: (80 − 8) × 150/200 left = 54.
-    expect(data.commission).toMatchObject({ ratePct: 5, marginHt: 137.33, amount: 6.87 })
+    // a: (100 − 4 of after-sales) × 200/240 left = 80 ; f: (80 − 8) × 150/200 left = 54.
+    expect(data.commission).toMatchObject({ ratePct: 5, marginHt: 134, amount: 6.7 })
   })
 
   it("lists the paid sales whose purchase price was unknown, counted as no margin", async () => {

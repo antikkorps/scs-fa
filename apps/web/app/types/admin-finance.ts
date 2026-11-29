@@ -45,11 +45,13 @@ export interface AdminPayoutSummary {
   pendingHt: number
 }
 
-/** What an article earns once cost, charges and the third-party share are off. */
+/** What an article earns once cost, charges, the after-sales provision and the third-party share are off. */
 export interface AdminProfitability {
   priceHt: number
   costPriceHt: number
   chargesHt: number
+  /** After-sales provision, a share of the price (Fred, 2026-11-29). */
+  afterSalesHt: number
   payoutHt: number
   marginHt: number
   marginPct: number
