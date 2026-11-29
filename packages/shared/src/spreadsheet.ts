@@ -55,7 +55,14 @@ function cellText(value: ExcelJS.CellValue): string {
   return ""
 }
 
-async function readXlsx(bytes: Uint8Array, options: ReadSpreadsheetOptions): Promise<string[][]> {
+/** A sheet's cells as text, and the lines Excel hides (a filter, or a row hidden by hand). */
+export interface SpreadsheetLayout {
+  table: string[][]
+  /** 1-based, the number Excel shows. Always empty for a CSV. */
+  hiddenLines: number[]
+}
+
+async function loadWorksheet(bytes: Uint8Array, options: ReadSpreadsheetOptions): Promise<ExcelJS.Worksheet> {
   try {
     assertZipWithinLimits(bytes, {
       maxUnzippedBytes: options.maxUnzippedBytes ?? DEFAULT_MAX_UNZIPPED_BYTES,
@@ -73,19 +80,30 @@ async function readXlsx(bytes: Uint8Array, options: ReadSpreadsheetOptions): Pro
   }
   const ws = options.sheet ? wb.getWorksheet(options.sheet) : wb.worksheets[0]
   if (!ws) throw new SpreadsheetError(options.sheet ? `No sheet named "${options.sheet}"` : "Empty workbook")
+  return ws
+}
+
+function rowCells(row: ExcelJS.Row): string[] {
+  const cells: string[] = []
+  for (let column = 1; column <= row.cellCount; column++) cells.push(cellText(row.getCell(column).value).trim())
+  // Blank rows stay (as []) so a row's index is the number Excel shows.
+  return cells.some((cell) => cell !== "") ? cells : []
+}
+
+async function readXlsx(bytes: Uint8Array, options: ReadSpreadsheetOptions): Promise<SpreadsheetLayout> {
+  const ws = await loadWorksheet(bytes, options)
   const maxRows = options.maxRows ?? DEFAULT_MAX_ROWS
   if (ws.rowCount > maxRows) throw new SpreadsheetError(`Too many rows: ${maxRows} at most`)
 
   const table: string[][] = []
-  for (let r = 1; r <= ws.rowCount; r++) {
-    const row = ws.getRow(r)
-    const cells: string[] = []
-    for (let c = 1; c <= row.cellCount; c++) cells.push(cellText(row.getCell(c).value).trim())
-    // Blank rows stay (as []) so a row's index is the number Excel shows.
-    table.push(cells.some((c) => c !== "") ? cells : [])
+  const hidden: number[] = []
+  for (let line = 1; line <= ws.rowCount; line++) {
+    const row = ws.getRow(line)
+    table.push(rowCells(row))
+    if (row.hidden) hidden.push(line)
   }
   while (table.length > 0 && table.at(-1)?.length === 0) table.pop()
-  return table
+  return { table, hiddenLines: hidden.filter((line) => line <= table.length) }
 }
 
 function decodeText(bytes: Uint8Array): string {
@@ -99,17 +117,26 @@ function decodeText(bytes: Uint8Array): string {
 }
 
 /**
- * Read a spreadsheet upload into rows of text cells. A zip is read as a
- * workbook; anything else must be text and is read as CSV.
+ * Read a spreadsheet upload into rows of text cells, with the lines Excel
+ * hides. A zip is read as a workbook; anything else must be text and is read
+ * as CSV.
  */
-export async function readSpreadsheet(bytes: Uint8Array, options: ReadSpreadsheetOptions = {}): Promise<string[][]> {
+export async function readSpreadsheetLayout(
+  bytes: Uint8Array,
+  options: ReadSpreadsheetOptions = {},
+): Promise<SpreadsheetLayout> {
   if (isZip(bytes)) return readXlsx(bytes, options)
   // NUL bytes do not occur in a CSV: this is some other binary format.
   if (bytes.includes(0)) throw new SpreadsheetError("Not a spreadsheet: expected .xlsx or .csv")
   const table = parseCsv(decodeText(bytes))
   const maxRows = options.maxRows ?? DEFAULT_MAX_ROWS
   if (table.length > maxRows) throw new SpreadsheetError(`Too many rows: ${maxRows} at most`)
-  return table
+  return { table, hiddenLines: [] }
+}
+
+/** Read a spreadsheet upload into rows of text cells. */
+export async function readSpreadsheet(bytes: Uint8Array, options: ReadSpreadsheetOptions = {}): Promise<string[][]> {
+  return (await readSpreadsheetLayout(bytes, options)).table
 }
 
 // --- Writing the catalogue sheet ----------------------------------------------
