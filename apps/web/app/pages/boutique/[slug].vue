@@ -349,6 +349,13 @@ useProductSeo(product, slug)
     flex-wrap: nowrap;
     overflow: hidden;
   }
+  .detail .detail__crumbs :deep(.crumbs__item) {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .detail .detail__crumbs :deep(.crumbs__item:last-child) {
+    flex-shrink: 1;
+  }
   .detail .detail__crumbs :deep(.crumbs__current) {
     white-space: nowrap;
     overflow: hidden;
