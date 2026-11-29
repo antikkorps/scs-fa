@@ -3,6 +3,7 @@ import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime"
 import { flushPromises } from "@vue/test-utils"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { computed, ref } from "vue"
+import type { ProductImage } from "~/types/product"
 import ProductPage from "./[slug].vue"
 
 const { product, addVariantMock, navigateToMock, auth, launch } = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ const { product, addVariantMock, navigateToMock, auth, launch } = vi.hoisted(() 
     priceTtc: 600,
     stockQty: 4,
     featuredImageUrl: null,
+    images: [] as ProductImage[],
     brand: "CZ",
     ean: "8594003181238",
     category: { slug: "carabines", name: "Carabines" },
@@ -167,5 +169,22 @@ describe("boutique/[slug].vue — structured data (SEO audit 2026-11-15)", () =>
     launch.salesOpen = false
     await mounted()
     expect(await productLd()).not.toHaveProperty("offers")
+  })
+})
+
+// Story 12.16o: every photo of the product, not only the first.
+describe("boutique/[slug].vue — gallery", () => {
+  it("offers a thumbnail per photo of the product", async () => {
+    product.images = [
+      { url: "/api/media/0b7d1f3e-1111-4222-8333-444455556666/960.webp", alt: "Vue de face", width: 1200, height: 800 },
+      { url: "/api/media/1c8e1f3e-1111-4222-8333-444455556666/960.webp", alt: "Culasse", width: 1200, height: 800 },
+    ]
+    try {
+      const wrapper = await mounted()
+      expect(wrapper.findAll(".gallery__thumb")).toHaveLength(2)
+      expect(wrapper.find(".gallery__main img").attributes("alt")).toBe("Vue de face")
+    } finally {
+      product.images = []
+    }
   })
 })

@@ -2,7 +2,8 @@
 import { parseRequiredDocEntries, requiredDocEntryKey, requiredDocEntryLabel } from "@armurier/shared"
 import type { ProductDetail, ProductVariant } from "~/types/product"
 import { availabilityLongLabel, availabilityState, isPurchasable } from "~/utils/availability"
-import { artworkImage, CARD_GEOMETRY, formatEuros, IMAGE_SIZES, jsonLdImages } from "~/utils/format"
+import { formatEuros, jsonLdImages } from "~/utils/format"
+import { galleryPhotos } from "~/utils/gallery"
 import { conditionLabel, legalCategoryLabel, stockLabel } from "~/utils/product"
 import { productJsonLd } from "~/utils/structuredData"
 
@@ -20,9 +21,7 @@ if (error.value || !data.value) {
 }
 
 const product = computed(() => data.value as ProductDetail)
-const image = computed(() =>
-  artworkImage(product.value.featuredImageUrl, product.value.slug, CARD_GEOMETRY.width, CARD_GEOMETRY.height),
-)
+const photos = computed(() => galleryPhotos(product.value))
 const legal = computed(() => product.value.legalCategory)
 // What the category asks, a group of alternatives on one line (I7: « … ou … »).
 const requiredDocs = computed(() => parseRequiredDocEntries(legal.value?.requiredDocTypes))
@@ -39,7 +38,6 @@ const historicalEvents = computed(() => [
   ...(ancient.value?.historicalInfo?.battles ?? []),
   ...(ancient.value?.historicalInfo?.events ?? []),
 ])
-const lightboxOpen = ref(false)
 
 // Variants drive price/stock and the cart (the cart adds by variantId).
 const variants = computed(() => product.value.variants ?? [])
@@ -150,7 +148,11 @@ const structuredProduct = computed(() =>
     name: product.value.name,
     description: description.value,
     sku: product.value.sku,
-    image: jsonLdImages(product.value.featuredImageUrl, siteUrl),
+    image: jsonLdImages(
+      product.value.featuredImageUrl,
+      siteUrl,
+      product.value.images.map((photo) => photo.url),
+    ),
     categoryName: product.value.category.name,
     legalCategory: legal.value?.category ?? null,
     state: productState.value,
@@ -183,26 +185,7 @@ useHead({
       <AppBreadcrumbs :items="crumbs" />
 
       <div class="detail__grid">
-        <figure class="detail__media">
-          <button
-            type="button"
-            class="detail__zoom"
-            :aria-label="`Agrandir l'image : ${product.name}`"
-            @click="lightboxOpen = true"
-          >
-            <ResponsiveImage
-              :image="image"
-              :sizes="IMAGE_SIZES.detail"
-              :alt="product.name"
-              :width="CARD_GEOMETRY.width"
-              :height="CARD_GEOMETRY.height"
-              loading="eager"
-              fetchpriority="high"
-            />
-            <span class="detail__zoomhint" aria-hidden="true">⤢</span>
-          </button>
-        </figure>
-        <ImageLightbox v-model="lightboxOpen" :image="image" :alt="product.name" />
+        <ProductGallery :photos="photos" />
 
         <div class="detail__info">
           <p v-if="product.category.name" class="eyebrow">{{ product.category.name }}</p>
@@ -391,51 +374,6 @@ useHead({
   gap: clamp(1.75rem, 5vw, 3.5rem);
   grid-template-columns: 1fr;
   align-items: start;
-}
-.detail__media {
-  margin: 0;
-  border-radius: var(--radius);
-  overflow: hidden;
-  border: 1px solid var(--ink-line);
-  background: var(--ink-soft);
-  box-shadow: var(--shadow);
-  aspect-ratio: 4 / 5;
-}
-.detail__zoom {
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: none;
-  background: none;
-  cursor: zoom-in;
-  position: relative;
-}
-.detail__media :deep(img) {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.detail__zoomhint {
-  position: absolute;
-  bottom: 0.85rem;
-  right: 0.85rem;
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  font-size: var(--fs-md);
-  color: var(--paper);
-  background: rgba(0, 0, 0, 0.45);
-  border: 1px solid var(--ink-line);
-  border-radius: 999px;
-  backdrop-filter: blur(4px);
-  opacity: 0;
-  transition: opacity 0.3s var(--ease);
-}
-.detail__media:hover .detail__zoomhint,
-.detail__zoom:focus-visible .detail__zoomhint {
-  opacity: 1;
 }
 .detail__title {
   font-size: var(--fs-2xl);

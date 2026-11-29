@@ -129,11 +129,18 @@ export function ogImageUrl(featuredImageUrl: string | null | undefined, siteUrl:
  * resolution; the letterboxed share card follows as a landscape alternative.
  * Absolute, and nothing rather than a placeholder.
  */
-export function jsonLdImages(featuredImageUrl: string | null | undefined, siteUrl: string): string[] | undefined {
+export function jsonLdImages(
+  featuredImageUrl: string | null | undefined,
+  siteUrl: string,
+  // Story 12.16o: the whole gallery; the main visual in it is not repeated.
+  gallery: readonly string[] = [],
+): string[] | undefined {
   if (!featuredImageUrl) return undefined
   const absolute = (url: string) => (url.startsWith("http") ? url : `${siteUrl}${url}`)
   const card = mediaOgImage(featuredImageUrl)
-  return card ? [absolute(featuredImageUrl), absolute(card)] : [absolute(featuredImageUrl)]
+  const main = card ? [featuredImageUrl, card] : [featuredImageUrl]
+  const others = gallery.filter((url) => url !== featuredImageUrl)
+  return [...main, ...others].map(absolute)
 }
 
 /** The `og:image` size when it is known — a share card's; stating a wrong one is worse than none. */
@@ -216,6 +223,8 @@ export const IMAGE_SIZES = {
   card: "(min-width: 960px) 370px, (min-width: 560px) 50vw, 100vw",
   detail: "(min-width: 960px) 50vw, 100vw",
   thumb: "(min-width: 760px) 240px, 50vw",
+  /** Story 12.16o: the product gallery's 64px thumbnail strip. */
+  strip: "64px",
   portrait: "(min-width: 760px) 300px, 100vw",
   full: "100vw",
 } as const

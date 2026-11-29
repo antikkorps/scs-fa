@@ -156,6 +156,14 @@ export interface ProductCrossSellItem {
   category: { slug: string | null; name: string | null }
 }
 
+/** Story 12.16o: one photo of the gallery, the widest rendition's URL. */
+export interface ProductImage {
+  url: string
+  alt: string
+  width: number
+  height: number
+}
+
 export interface ProductDetail {
   id: string
   sku: string
@@ -174,6 +182,8 @@ export interface ProductDetail {
   hasAccessoryRestrictions: boolean | null
   accessoryRestrictionNotes: string | null
   featuredImageUrl: string | null
+  /** Main photo first; empty when the only visual is a legacy `featuredImageUrl`. */
+  images: ProductImage[]
   /** Brand and barcode, for the structured data (SEO audit 2026-11-15). */
   brand: string | null
   ean: string | null

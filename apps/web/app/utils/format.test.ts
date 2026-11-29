@@ -198,4 +198,14 @@ describe("jsonLdImages (SEO audit 2026-11-15, finding 8)", () => {
     expect(jsonLdImages("/api/artworks/images/x.webp", SITE)).toEqual([`${SITE}/api/artworks/images/x.webp`])
     expect(jsonLdImages(null, SITE)).toBeUndefined()
   })
+
+  // Story 12.16o: the other photos of the gallery follow, for Google Images.
+  it("adds the gallery's other photos after the main visual", () => {
+    const other = `/api/media/${ID.replace("0b7d", "1c8e")}/960.webp`
+    expect(jsonLdImages(`/api/media/${ID}/1400.webp`, SITE, [`/api/media/${ID}/1400.webp`, other])).toEqual([
+      `${SITE}/api/media/${ID}/1400.webp`,
+      `${SITE}/api/media/${ID}/og.jpg`,
+      `${SITE}${other}`,
+    ])
+  })
 })

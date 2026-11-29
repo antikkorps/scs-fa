@@ -10,6 +10,7 @@ import {
   products,
   productVariants,
 } from "../db/schema.js"
+import { publicGallery } from "../media/gallery.js"
 import { publicCrossSellsFor } from "./cross-sell.js"
 import { productTagsJson } from "./tag-filter.js"
 import { publiclyVisible } from "./visibility.js"
@@ -126,6 +127,7 @@ export async function fetchPublishedProduct(match: SQL, visibility: SQL = public
   // pas activé, et filtrée par les mêmes règles qu'à la saisie : l'arme a pu
   // changer de catégorie légale depuis.
   const crossSells = await publicCrossSellsFor(row.id, vatPct)
+  const images = await publicGallery("product", row.id)
 
   return {
     id: row.id,
@@ -145,6 +147,9 @@ export async function fetchPublishedProduct(match: SQL, visibility: SQL = public
     hasAccessoryRestrictions: row.hasAccessoryRestrictions,
     accessoryRestrictionNotes: row.accessoryRestrictionNotes,
     featuredImageUrl: row.featuredImageUrl,
+    // Story 12.16o: the whole gallery; empty for a product whose only visual
+    // is a legacy `featuredImageUrl`, which the page then shows alone.
+    images,
     // Brand and barcode, for the page's structured data (SEO audit 2026-11-15).
     brand: row.brand,
     ean: row.ean,
