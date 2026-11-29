@@ -1,4 +1,4 @@
-import { CATALOG_IMPORT_COLUMNS, CURRENT_RGPD_CONSENT_VERSION } from "@armurier/shared"
+import { CATALOG_IMPORT_COLUMNS, CURRENT_RGPD_CONSENT_VERSION, DEFAULT_VARIANT_LABEL } from "@armurier/shared"
 import { readSpreadsheet } from "@armurier/shared/spreadsheet"
 import { hash } from "@node-rs/argon2"
 import { and, eq, inArray, like } from "drizzle-orm"
@@ -17,6 +17,7 @@ import {
   productSubcategories,
   products,
   productTags,
+  productVariants,
   suppliers,
   tags,
   users,
@@ -428,6 +429,21 @@ describe("admin catalogue import (story 12.2)", () => {
     )
     expect(preview.rows[1].action).toBe("invalid")
     expect(preview.rows[1].errors.join()).toMatch(/SKU déjà utilisé/)
+  })
+
+  // Story 12.16s: the cart buys a variant; an imported product had none to buy.
+  it("gives a created product a variant to buy, holding the sheet's stock", async () => {
+    const { res } = await importFile(
+      sheet([row({ supplierSku: "STOCKED-1", name: "Testcatimp Stocké", stockQty: "5", imageUrls: "" })]),
+    )
+    expect(res.statusCode, res.body).toBe(201)
+    const stocked = await productByRef("STOCKED-1")
+    const variants = await db
+      .select({ finition: productVariants.finition, stockQty: productVariants.stockQty })
+      .from(productVariants)
+      .where(eq(productVariants.productId, stocked?.product.id as string))
+    expect(variants).toEqual([{ finition: DEFAULT_VARIANT_LABEL, stockQty: 5 }])
+    expect(stocked?.product.stockQty).toBe(5)
   })
 
   it("overwrite keeps what a blank cell does not give, and re-derives the parcel count", async () => {

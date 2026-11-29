@@ -12,7 +12,9 @@
 
 import {
   type CatalogImportRow,
+  DEFAULT_VARIANT_LABEL,
   defaultParcelCount,
+  defaultVariantSku,
   type LegalCategory,
   normaliseHeader,
   normaliseSupplierRef,
@@ -31,6 +33,7 @@ import {
   media,
   productCategories,
   products,
+  productVariants,
   suppliers,
 } from "../db/schema.js"
 import { replaceProductTags } from "../products/product-tags.js"
@@ -476,7 +479,6 @@ export async function commitCatalogImport(
             sourceUrl: data.sourceUrl,
             priceHt: data.priceHt.toFixed(2),
             vatPct: (data.vatPct ?? 20).toFixed(2),
-            stockQty: data.stockQty ?? 0,
             // Derived, never read from the sheet: a category B firearm needs
             // paperwork whatever a cell says.
             requiresLegalVerification: data.legalCategory !== "none",
@@ -487,6 +489,14 @@ export async function commitCatalogImport(
           })
           .returning({ id: products.id })
         if (!product) throw new Error("Product insert returned no row")
+        // Story 12.16s: the cart buys a variant; the product's stock is their sum.
+        await tx.insert(productVariants).values({
+          productId: product.id,
+          skuVariant: defaultVariantSku(data.sku),
+          finition: DEFAULT_VARIANT_LABEL,
+          stockQty: data.stockQty ?? 0,
+          priceDeltaHt: "0",
+        })
         created++
         if (row.tagIds) await replaceProductTags(product.id, row.tagIds, tx)
         if (row.images > 0) queue.push({ productId: product.id, urls: data.imageUrls })

@@ -33,7 +33,7 @@ const regulated = computed(() => isRegulated(props.product.legalCategory))
           :loading="priority ? 'eager' : 'lazy'"
           :fetchpriority="priority ? 'high' : 'auto'"
         />
-        <span class="card__badge badge" :class="regulated ? 'badge-legal' : 'badge-free'">
+        <span class="card__badge badge badge-over-photo" :class="regulated ? 'badge-legal' : 'badge-free'">
           {{ legalCategoryLabel(product.legalCategory) }}
         </span>
         <AvailabilityBadge v-if="!available" :state="state" size="sm" class="card__badge card__badge--stock" />

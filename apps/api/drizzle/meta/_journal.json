@@ -421,6 +421,13 @@
       "when": 1795961631392,
       "tag": "0059_order_line_after_sales",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1795965832209,
+      "tag": "0060_default_variant_stock",
+      "breakpoints": true
     }
   ]
 }

@@ -24,6 +24,12 @@ describe("ProductCard", () => {
     expect(wrapper.find("a").attributes("href")).toBe("/boutique/pistolet-test")
   })
 
+  // Franck, 2026-11-29: over a white photo the translucent badge could not be read.
+  it("lays the category badge over the photo on an opaque ground", async () => {
+    const wrapper = await mountSuspended(ProductCard, { props: { product: base } })
+    expect(wrapper.find(".card__badge.badge").classes()).toContain("badge-over-photo")
+  })
+
   it("shows a free-sale badge and no rupture flag when in stock & unregulated", async () => {
     const wrapper = await mountSuspended(ProductCard, {
       props: { product: { ...base, legalCategory: "none", requiresLegalVerification: false } },
