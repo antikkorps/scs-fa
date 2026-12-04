@@ -1,6 +1,16 @@
 // Keeps a page out of search indexes while letting crawlers follow its links.
 const NOINDEX = { "x-robots-tag": "noindex, follow" }
 
+// A fresh folder per build: no cache can serve an old file at a new build's URL.
+// /_nuxt/ is served `immutable` for a year and Cloudflare caches it, yet Vite
+// can change a chunk's content without changing its hashed name (seen on
+// another Nuxt site): the stale copy then outlives the deploy in Cloudflare and
+// in every browser, and imports files that no longer exist. A tab opened before
+// a deploy that asks for a vanished chunk reloads the page (Nuxt's default
+// `experimental.emitRouteChunkError: "automatic"`, left on). This only holds
+// because the HTML itself is never cached (no cache-control, Cloudflare DYNAMIC).
+const ASSETS_BUILD = Date.now().toString(36)
+
 export default defineNuxtConfig({
   compatibilityDate: "2026-02-07",
   devtools: { enabled: true },
@@ -119,6 +129,7 @@ export default defineNuxtConfig({
   },
 
   app: {
+    buildAssetsDir: `/_nuxt/${ASSETS_BUILD}/`,
     head: {
       htmlAttrs: { lang: "fr" },
       meta: [
