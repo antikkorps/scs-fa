@@ -50,6 +50,12 @@ export const collectedProductSchema = z.object({
    * never a public field.
    */
   purchasePrice: z.number().positive().max(1_000_000).optional(),
+  /**
+   * The public price, incl. VAT, the supplier recommends (Europarm's export).
+   * When present, the triage proposes it as the selling price instead of a
+   * margin on the purchase price: the client's choice, 2026-12-06.
+   */
+  retailPriceTtc: z.number().positive().max(1_000_000).optional(),
   sourceUrl: httpUrl,
 })
 
