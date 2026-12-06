@@ -237,7 +237,7 @@ export async function planCatalogImport(
     const existing = supplierId ? existingByKey.get(productKey(supplierId, data.supplierSku)) : undefined
     if (!existing) continue
     if (existing.managedElsewhere) {
-      invalidate(row, "Ce produit est une œuvre ou une arme de collection : il se modifie depuis son propre écran")
+      invalidate(row, "Ce produit est une œuvre ou une arme historique : il se modifie depuis son propre écran")
       continue
     }
     if (existing.archivedAt) {

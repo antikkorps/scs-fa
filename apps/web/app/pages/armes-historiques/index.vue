@@ -94,14 +94,14 @@ function toggleTag(slug: string) {
   navigate({ tags: next.join(",") || undefined })
 }
 
-const pageUrl = `${siteUrl}/armes-de-collection`
+const pageUrl = `${siteUrl}/armes-historiques`
 const description =
   "Armes anciennes et historiques, pièces uniques expertisées : provenance documentée, état détaillé, vente encadrée par la réglementation française."
 
 usePageSeo({
-  title: () => pagedTitle("Armes de collection & historiques", pageFromQuery(route.query.page)),
+  title: () => pagedTitle("Armes historiques", pageFromQuery(route.query.page)),
   description,
-  path: "/armes-de-collection",
+  path: "/armes-historiques",
   // Later pages of results canonicalise to themselves, below.
   canonical: false,
 })
@@ -111,7 +111,7 @@ useHead({
     {
       key: "canonical",
       rel: "canonical",
-      href: computed(() => catalogueCanonical(siteUrl, "/armes-de-collection", page.value)),
+      href: computed(() => catalogueCanonical(siteUrl, "/armes-historiques", page.value)),
     },
   ],
   script: [
@@ -120,7 +120,7 @@ useHead({
       innerHTML: computed(() =>
         serializeJsonLd(
           itemListJsonLd(
-            "Armes de collection & historiques",
+            "Armes historiques",
             // One canonical URL per weapon: the piece lives in the catalogue,
             // this universe is a curated view onto it.
             weapons.value.map((w) => ({ url: `${siteUrl}/boutique/${w.slug}`, name: w.name })),
@@ -137,7 +137,7 @@ useHead({
   <div class="coll">
     <section class="container intro">
       <p class="eyebrow">Armurerie</p>
-      <h1 class="intro__title">Armes de collection & historiques</h1>
+      <h1 class="intro__title">Armes historiques</h1>
       <p class="intro__lede">
         Chaque pièce est un exemplaire unique, expertisé et documenté : provenance, fabricant, état réel. Des armes
         anciennes d'avant 1900 aux pièces de guerre, la vente reste encadrée par la réglementation française.
@@ -167,7 +167,7 @@ useHead({
         </label>
       </div>
 
-      <p v-if="error" class="state">La collection est indisponible pour le moment. Revenez bientôt.</p>
+      <p v-if="error" class="state">Les armes historiques sont indisponibles pour le moment. Revenez bientôt.</p>
       <p v-else-if="isEmpty" class="state">Aucune pièce ne correspond à cette sélection.</p>
 
       <template v-else>
@@ -220,9 +220,9 @@ useHead({
       <NewsletterSignup
         class="collection__news"
         :default-segments="['collection']"
-        source="/armes-de-collection"
+        source="/armes-historiques"
         title="Être prévenu des prochaines pièces"
-        description="Chaque pièce est unique et part souvent vite. Nous vous signalons les nouvelles entrées en collection."
+        description="Chaque pièce est unique et part souvent vite. Nous vous signalons les nouvelles pièces dès leur arrivée."
       />
     </section>
   </div>

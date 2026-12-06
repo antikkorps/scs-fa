@@ -70,7 +70,7 @@ function emptyMessage(): string | undefined {
     </header>
 
     <p class="intro">
-      Les armes de collection et les œuvres Gun Art ont leurs propres écrans : ils ne figurent pas ici, pour qu'on
+      Les armes historiques et les œuvres Gun Art ont leurs propres écrans : ils ne figurent pas ici, pour qu'on
       ne puisse pas désynchroniser une pièce de son édition ou de sa provenance.
     </p>
 

@@ -29,7 +29,7 @@ function pageLink(n: number) {
 
 const pageUrl = `${siteUrl}/blog`
 const description =
-  "Le journal SCS Firearms : histoire de l'armurerie de collection, regards d'artistes et coulisses des éditions Gun Art."
+  "Le journal SCS Firearms : histoire de l'armurerie historique, regards d'artistes et coulisses des éditions Gun Art."
 
 usePageSeo({
   title: () => pagedTitle("Le Journal", page.value),
@@ -77,7 +77,7 @@ useHead({
       <p class="eyebrow">Le Journal</p>
       <h1 class="intro__title">Histoires & coulisses</h1>
       <p class="intro__lede">
-        Articles sur l'armurerie de collection, le travail des artistes et les éditions Gun Art. Une lecture lente,
+        Articles sur l'armurerie historique, le travail des artistes et les éditions Gun Art. Une lecture lente,
         pour prolonger le regard.
       </p>
     </section>

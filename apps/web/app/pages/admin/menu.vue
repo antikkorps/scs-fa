@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Story 12.15b — the shop menu, edited by the shop's staff: its tabs and their
 // entries, three levels at most, each entry a saved filter over the catalogue.
-// Armes de collection and Gun Art stand apart in the header, outside this tree.
+// Armes historiques and Gun Art stand apart in the header, outside this tree.
 import { MENU_MAX_DEPTH } from "@armurier/shared"
 import type { AdminMenuEntry, PlacedMenuEntry } from "~/types/menu"
 import type { ProductCategoryRef, ProductTag } from "~/types/product"
@@ -136,7 +136,7 @@ const isLast = (entry: AdminMenuEntry) => siblingsOf(entry).at(-1)?.id === entry
     <p class="intro">
       Les onglets du site et leurs entrées, sur trois niveaux. Chaque entrée est un filtre sur le catalogue : un produit
       bien rangé (catégorie, sous-catégorie, tags) apparaît sous toutes les entrées qui le concernent, sans double
-      saisie. Armes de collection et Gun Art restent à part, mis en avant dans l'en-tête.
+      saisie. Armes historiques et Gun Art restent à part, mis en avant dans l'en-tête.
     </p>
 
     <p v-if="actionError" class="alert" role="alert">{{ actionError }}</p>
