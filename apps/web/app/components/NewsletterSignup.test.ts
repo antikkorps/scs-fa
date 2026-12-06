@@ -41,7 +41,7 @@ describe("NewsletterSignup", () => {
 
   it("submits the ticked segments with the capture path as consent proof", async () => {
     const wrapper = await mountSuspended(NewsletterSignup, {
-      props: { defaultSegments: ["collection"], source: "/armes-de-collection" },
+      props: { defaultSegments: ["collection"], source: "/armes-historiques" },
     })
     await wrapper.findAll(".nl__seg input")[0]?.setValue(true) // adds "armurerie"
     await fill(wrapper, "client@example.test")
@@ -50,7 +50,7 @@ describe("NewsletterSignup", () => {
 
     expect(apiMock).toHaveBeenCalledTimes(1)
     expect(body().segments.sort()).toEqual(["armurerie", "collection"])
-    expect(body().source).toBe("/armes-de-collection")
+    expect(body().source).toBe("/armes-historiques")
     expect(body().consent).toBe(true)
   })
 

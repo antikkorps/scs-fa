@@ -41,7 +41,7 @@ const KNIVES_PAGE = {
 
 // Story 12.15b — Fred's menu (mail of 2026-11-21), the initial content of the
 // tree he then edits from the back-office. The tabs run from the best seller to
-// the rarest; Armes de collection and Gun Art stand apart, outside this tree.
+// the rarest; Armes historiques and Gun Art stand apart, outside this tree.
 // The accessories are a heading: their entries span two categories.
 export const INITIAL_MENU: SeedEntry[] = [
   {

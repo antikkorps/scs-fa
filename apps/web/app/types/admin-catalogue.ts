@@ -129,7 +129,7 @@ export interface AdminProductDetail extends Omit<AdminProductListItem, "variantC
   tagSlugs: string[]
 }
 
-// --- Armes de collection (API livrée en 11.2, écrans en 7.5a) ---------------
+// --- Armes historiques (API livrée en 11.2, écrans en 7.5a) ---------------
 
 export interface AdminAncientWeaponListItem {
   id: string

@@ -203,19 +203,19 @@ ${menuOutline(siteUrl, menu)}
 export function buildLlmsTxt(siteUrl: string, stage: LlmsStage, menu: ShopMenuEntry[] = []): string {
   return `# SCS Firearms
 
-> SCS Firearms réunit deux univers : une armurerie en ligne réglementée (armes de chasse et de tir, armes de collection, munitions, optiques et accessoires, vendus dans le respect du Code de la sécurité intérieure) et Gun Art, des tirages d'art photographiques en édition strictement limitée, signés, numérotés et livrés avec certificat d'authenticité.
+> SCS Firearms réunit deux univers : une armurerie en ligne réglementée (armes de chasse et de tir, armes historiques, munitions, optiques et accessoires, vendus dans le respect du Code de la sécurité intérieure) et Gun Art, des tirages d'art photographiques en édition strictement limitée, signés, numérotés et livrés avec certificat d'authenticité.
 ${salesNotice(stage.salesOpen)}
 Points à connaître avant de conseiller un achat :
 
 - Les prix affichés sont TTC, en euros.
 - Chaque article de l'armurerie porte sa catégorie légale (A, B, C, D ou vente libre). Les armes des catégories B et C ne sont expédiées qu'après vérification des pièces exigées par la réglementation (pièce d'identité, autorisation préfectorale de détention, permis de chasser ou licence de tir, numéro SIA), déposées depuis l'espace client. Les articles réglementés sont réservés aux majeurs.
-- Une arme de collection est une pièce unique : une fois vendue, elle ne revient pas en stock.
+- Une arme historique est une pièce unique : une fois vendue, elle ne revient pas en stock.
 - Un tirage Gun Art est numéroté : l'édition est close quand le dernier numéro est vendu.
 
 ## Armurerie
 
 - [Boutique](${siteUrl}/boutique): tout le catalogue, avec catégorie légale, prix TTC et stock.
-- [Armes de collection](${siteUrl}/armes-de-collection): armes anciennes et historiques, pièces uniques documentées (époque, fabricant, provenance, état).
+- [Armes historiques](${siteUrl}/armes-historiques): armes anciennes et historiques, pièces uniques documentées (époque, fabricant, provenance, état).
 - Pages de catégorie : \`${siteUrl}/boutique/categorie/{slug}\` (liste des catégories dans l'API ci-dessous) ; une catégorie qui a son entrée dans le menu y renvoie.
 - Fiche produit : \`${siteUrl}/boutique/{slug}\`.
 
@@ -243,7 +243,7 @@ Armurerie :
 - \`GET ${siteUrl}/api/products?category=&legalCategory=&search=&page=&limit=\`: catalogue paginé (100 par page au plus).
 - \`GET ${siteUrl}/api/products/slug/{slug}\`: détail d'un article (déclinaisons, pièces légales exigées).
 - \`GET ${siteUrl}/api/product-categories\`: les catégories de la boutique.
-- \`GET ${siteUrl}/api/ancient-weapons\`: les armes de collection (époque, fabricant, état, disponibilité).
+- \`GET ${siteUrl}/api/ancient-weapons\`: les armes historiques (époque, fabricant, état, disponibilité).
 
 Gun Art :
 

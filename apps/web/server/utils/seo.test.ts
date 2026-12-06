@@ -137,7 +137,7 @@ describe("buildLlmsTxt", () => {
     expect(txt).not.toContain("à terme")
     expect(txt).toContain("## Armurerie")
     expect(txt).toContain(`[Boutique](${SITE}/boutique)`)
-    expect(txt).toContain(`[Armes de collection](${SITE}/armes-de-collection)`)
+    expect(txt).toContain(`[Armes historiques](${SITE}/armes-historiques)`)
     expect(txt).toContain(`${SITE}/boutique/categorie/{slug}`)
     expect(txt).toContain(`GET ${SITE}/api/products`)
     expect(txt).toContain(`GET ${SITE}/api/ancient-weapons`)

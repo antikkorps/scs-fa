@@ -42,9 +42,9 @@ export const REGULATION_FAQ: FaqSection[] = [
         ],
       },
       {
-        question: "Comment est classée une arme de collection ?",
+        question: "Comment est classée une arme historique ?",
         answer: [
-          "La catégorie d'une arme ancienne dépend de son modèle et des munitions qu'elle tire : une arme ancienne n'est pas nécessairement en vente libre. Chaque fiche de nos armes de collection indique sa catégorie et les pièces qu'elle exige.",
+          "La catégorie d'une arme ancienne dépend de son modèle et des munitions qu'elle tire : une arme ancienne n'est pas nécessairement en vente libre. Chaque fiche de nos armes historiques indique sa catégorie et les pièces qu'elle exige.",
         ],
       },
     ],
