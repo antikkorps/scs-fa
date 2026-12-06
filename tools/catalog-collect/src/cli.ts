@@ -19,8 +19,10 @@ import { ADAPTERS, adapterById } from "./adapters/index.js"
 import { readCollected, runCollection } from "./collect.js"
 import { PoliteClient } from "./http.js"
 import {
+  type ApiCategory,
   buildTriageModel,
   type Category,
+  categoriesFromApi,
   pricesFromCollection,
   type SupplierBatch,
   supplierConfigSchema,
@@ -96,19 +98,20 @@ async function loadConfig(): Promise<TriageConfig> {
   return triageConfigSchema.parse(raw ? JSON.parse(raw) : {})
 }
 
+// The site's own lists come first: a list typed into config.json goes stale (a
+// workbook went out without Coutellerie nor any subcategory, 2026-12-06) and is
+// only the fallback for working offline.
 async function loadCategories(config: TriageConfig): Promise<Category[]> {
-  if (config.categories) return config.categories
   if (!config.apiBaseUrl) {
-    log("⚠️  No categories (config.categories or apiBaseUrl): the category column gets no drop-down")
-    return []
+    if (config.categories) log("⚠️  Categories from config.json, not from the site: check they are current")
+    else log("⚠️  No categories (config.categories or apiBaseUrl): the category column gets no drop-down")
+    return config.categories ?? []
   }
+  log(`Categories and subcategories from ${config.apiBaseUrl}`)
   const res = await fetch(`${config.apiBaseUrl.replace(/\/$/, "")}/api/product-categories`)
   if (!res.ok) throw new Error(`Categories: HTTP ${res.status} from ${config.apiBaseUrl}`)
-  const body = (await res.json()) as { data: { slug: string; name: string; subcategories?: { name: string }[] }[] }
-  // Gun Art has its own editor: it is never offered to the import.
-  return body.data
-    .filter((c) => c.slug !== "gun-art")
-    .map(({ slug, name, subcategories = [] }) => ({ slug, name, subcategories: subcategories.map((s) => s.name) }))
+  const body = (await res.json()) as { data: ApiCategory[] }
+  return categoriesFromApi(body.data)
 }
 
 async function triage(args: string[]) {

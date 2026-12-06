@@ -53,9 +53,9 @@ export const supplierConfigSchema = z.object({
 })
 
 export const triageConfigSchema = z.object({
-  /** Base URL of the API, to read the product categories offered in the drop-down. */
+  /** The site (production for a workbook the client fills), whose categories and subcategories feed the drop-downs. */
   apiBaseUrl: z.string().url().optional(),
-  /** Or the categories themselves, when working offline. */
+  /** The categories themselves, used only without apiBaseUrl (offline). */
   categories: z
     .array(z.object({ slug: z.string(), name: z.string(), subcategories: z.array(z.string()).optional() }))
     .optional(),
@@ -70,6 +70,21 @@ export interface Category {
   name: string
   /** Its subcategories' names (story 12.15a), offered in the workbook's drop-down. */
   subcategories?: string[]
+}
+
+/** A category as the site's public API lists it (`GET /api/product-categories`). */
+export interface ApiCategory {
+  slug: string
+  name: string
+  subcategories?: { name: string }[]
+}
+
+/** The categories the import accepts, with their subcategories' names. */
+export function categoriesFromApi(data: ApiCategory[]): Category[] {
+  // Gun Art has its own editor: it is never offered to the import.
+  return data
+    .filter((category) => category.slug !== "gun-art")
+    .map(({ slug, name, subcategories = [] }) => ({ slug, name, subcategories: subcategories.map((s) => s.name) }))
 }
 
 // --- Model -----------------------------------------------------------------

@@ -4,6 +4,7 @@ import ExcelJS from "exceljs"
 import { describe, expect, it } from "vitest"
 import {
   buildTriageModel,
+  categoriesFromApi,
   pricesFromCollection,
   type SupplierBatch,
   supplierConfigSchema,
@@ -148,6 +149,21 @@ describe("buildTriageModel", () => {
   })
 })
 
+describe("categoriesFromApi", () => {
+  it("keeps every category but Gun Art, with its subcategories' names", () => {
+    expect(
+      categoriesFromApi([
+        { slug: "aide-visee", name: "Aides à la visée", subcategories: [{ name: "Lunettes de visée" }] },
+        { slug: "gun-art", name: "Gun Art", subcategories: [] },
+        { slug: "munition", name: "Munitions" },
+      ]),
+    ).toEqual([
+      { slug: "aide-visee", name: "Aides à la visée", subcategories: ["Lunettes de visée"] },
+      { slug: "munition", name: "Munitions", subcategories: [] },
+    ])
+  })
+})
+
 describe("writeTriageWorkbook", () => {
   it("round-trips through the admin import: same columns, and a row a human completed is valid", async () => {
     const model = buildTriageModel([batch()], categories)
@@ -186,6 +202,35 @@ describe("writeTriageWorkbook", () => {
   })
 
   // Fred's feedback 2026-12-06: the subcategory and supplier columns had no drop-down.
+  it("puts each list on its own column, suppliers once each", async () => {
+    const withSubcategories = [{ slug: "aide-visee", name: "Aides à la visée", subcategories: ["Lunettes de visée"] }]
+    const other = batch({ supplier: "Europarm", products: [product({ supplier: "Europarm", supplierSku: "E-1" })] })
+    const model = buildTriageModel([batch(), other], withSubcategories)
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load((await writeTriageWorkbook(model, withSubcategories)) as unknown as ArrayBuffer)
+    const sheet = wb.getWorksheet("À trier") as ExcelJS.Worksheet & {
+      dataValidations: { model: Record<string, { formulae: string[] }> }
+    }
+    // A loaded workbook knows its columns by header, not by the keys it was written with.
+    const formulaOn = (header: string) => {
+      const index = (sheet.getRow(1).values as unknown[]).indexOf(header)
+      const letter = sheet.getColumn(index).letter
+      return Object.entries(sheet.dataValidations.model).find(([address]) => address.startsWith(`${letter}2`))?.[1]
+        .formulae[0]
+    }
+    expect(formulaOn("Sous-catégorie")).toBe("Listes!$C$1:$C$2")
+    expect(formulaOn("Fournisseur")).toBe("Listes!$B$1:$B$2")
+    expect(formulaOn("Catégorie")).toBe("Listes!$A$1:$A$1")
+  })
+
+  it("adds no subcategory drop-down when the site has none", async () => {
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(
+      (await writeTriageWorkbook(buildTriageModel([batch()], categories), categories)) as unknown as ArrayBuffer,
+    )
+    expect(wb.getWorksheet("Listes")?.getColumn(3).values.filter(Boolean)).toEqual([])
+  })
+
   it("offers the site's subcategories and the workbook's suppliers as drop-downs", async () => {
     const withSubcategories = [
       { slug: "aide-visee", name: "Aides à la visée", subcategories: ["Lunettes de visée", "Viseurs point rouge"] },
