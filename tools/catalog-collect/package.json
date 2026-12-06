@@ -7,6 +7,7 @@
   "scripts": {
     "collect": "tsx src/cli.ts collect",
     "triage": "tsx src/cli.ts triage",
+    "convert": "tsx src/cli.ts convert",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
