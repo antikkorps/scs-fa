@@ -1,6 +1,6 @@
 import { E2E_FIXTURES, mediaRenditions } from "@armurier/shared"
 import { and, eq } from "drizzle-orm"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { db } from "../db/client.js"
 import {
   artists,
@@ -26,7 +26,19 @@ async function expectServableVisual(url: string | null | undefined) {
   await expect(storage.getBytes(`media/${set.id}/og.jpg`)).resolves.toBeInstanceOf(Buffer)
 }
 
+// Seeding renders real images (sharp, then storage): ~1.4 s on a laptop, past
+// Vitest's 5 s default on the CI runner, which is several times slower (the
+// first test timed out at 5014 ms on 2026-12-06 and the others, reading what it
+// seeds, failed after it). A ceiling that tells slow from hung, not a licence.
+const SEEDING_TIMEOUT_MS = 60_000
+
 describe("e2e fixtures (layout checks)", () => {
+  // Seeded once for the whole file: every test reads it, none depends on the
+  // order in which another one ran.
+  beforeAll(async () => {
+    await seedE2eFixtures()
+  }, SEEDING_TIMEOUT_MS)
+
   afterAll(async () => {
     await removeE2eFixtures()
   })
@@ -39,8 +51,6 @@ describe("e2e fixtures (layout checks)", () => {
   })
 
   it("seeds a published product, filed and tagged, with a real uploaded visual", async () => {
-    await seedE2eFixtures()
-
     const [product] = await db
       .select({
         id: products.id,
@@ -99,25 +109,29 @@ describe("e2e fixtures (layout checks)", () => {
    * loses the bytes. Skipping fixtures that already exist would serve broken
    * images on every run after the first: each run starts them over instead.
    */
-  it("starts over on each run: nothing duplicated, every visual servable again", async () => {
-    const [before] = await db
-      .select({ id: media.id })
-      .from(media)
-      .innerJoin(products, eq(products.id, media.ownerId))
-      .where(eq(products.slug, E2E_FIXTURES.product))
-    await storage.delete(`media/${before?.id}/og.jpg`)
-
-    await seedE2eFixtures()
-    const [product] = await db
-      .select({ id: products.id, image: products.featuredImageUrl })
-      .from(products)
-      .where(eq(products.slug, E2E_FIXTURES.product))
-    expect(
-      await db
-        .select()
+  it(
+    "starts over on each run: nothing duplicated, every visual servable again",
+    async () => {
+      const [before] = await db
+        .select({ id: media.id })
         .from(media)
-        .where(eq(media.ownerId, product?.id ?? "")),
-    ).toHaveLength(1)
-    await expectServableVisual(product?.image)
-  })
+        .innerJoin(products, eq(products.id, media.ownerId))
+        .where(eq(products.slug, E2E_FIXTURES.product))
+      await storage.delete(`media/${before?.id}/og.jpg`)
+
+      await seedE2eFixtures()
+      const [product] = await db
+        .select({ id: products.id, image: products.featuredImageUrl })
+        .from(products)
+        .where(eq(products.slug, E2E_FIXTURES.product))
+      expect(
+        await db
+          .select()
+          .from(media)
+          .where(eq(media.ownerId, product?.id ?? "")),
+      ).toHaveLength(1)
+      await expectServableVisual(product?.image)
+    },
+    SEEDING_TIMEOUT_MS,
+  )
 })
