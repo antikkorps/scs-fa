@@ -24,15 +24,15 @@ export interface Signature {
 export const SIGNATURES: Signature[] = [
   {
     key: "collection",
-    label: "Armes de collection",
-    shortLabel: "Collection",
-    to: "/armes-de-collection",
+    label: "Armes historiques",
+    shortLabel: "Historiques",
+    to: "/armes-historiques",
     tagline: "Pièces uniques expertisées",
     lede: "Des pièces uniques, expertisées et documentées, des armes anciennes d'avant 1900 aux pièces de guerre.",
     points: ["Provenance documentée", "État réel détaillé", "Vente encadrée par la réglementation"],
     ctas: [
-      { to: "/armes-de-collection", title: "Les pièces disponibles", sub: "Chaque exemplaire est unique" },
-      { to: "/armes-de-collection?vendues=1", title: "Les pièces vendues", sub: "Celles passées par la maison" },
+      { to: "/armes-historiques", title: "Les pièces disponibles", sub: "Chaque exemplaire est unique" },
+      { to: "/armes-historiques?vendues=1", title: "Les pièces vendues", sub: "Celles passées par la maison" },
     ],
   },
   {

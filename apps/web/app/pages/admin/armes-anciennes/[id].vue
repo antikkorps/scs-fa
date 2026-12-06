@@ -165,7 +165,7 @@ async function save() {
   <div>
     <header class="head">
       <div>
-        <p class="eyebrow"><NuxtLink to="/admin/armes-anciennes" class="back">Armes de collection</NuxtLink></p>
+        <p class="eyebrow"><NuxtLink to="/admin/armes-anciennes" class="back">Armes historiques</NuxtLink></p>
         <h1>{{ isNew ? "Nouvelle pièce" : form.name || "Pièce" }}</h1>
       </div>
       <button class="btn btn-primary" type="button" :disabled="saving" @click="save">

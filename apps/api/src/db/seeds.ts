@@ -257,7 +257,7 @@ async function seedTags() {
       name: "Arme ancienne (avant 1900)",
       facet: "epoque" as const,
       displayOrder: 1,
-      description: "Pièce de collection antérieure à 1900",
+      description: "Pièce historique antérieure à 1900",
     },
     {
       slug: "arme-historique",
@@ -1021,7 +1021,7 @@ async function seedProductTags() {
 }
 
 // ==========================================================================
-// ARMES DE COLLECTION & HISTORIQUES (Story 11.2)
+// ARMES HISTORIQUES (Story 11.2)
 // ==========================================================================
 // Chaque pièce est un exemplaire unique : un produit (stock 1), sa fiche
 // historique dans `ancient_weapons`, une variante « Pièce unique » (le panier
@@ -1237,7 +1237,7 @@ const BLOG_POSTS = [
   {
     slug: "photographier-l-acier",
     title: "Photographier l'acier : lumière et matière",
-    excerpt: "Comment nos artistes révèlent la patine, les reflets et la géométrie des armes de collection.",
+    excerpt: "Comment nos artistes révèlent la patine, les reflets et la géométrie des armes historiques.",
     category: "Atelier",
     tags: "photographie, atelier, lumière",
     orientation: "portrait" as const,

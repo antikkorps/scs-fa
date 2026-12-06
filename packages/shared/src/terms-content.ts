@@ -62,7 +62,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
       p(
         "Le site réunit deux univers : l'",
         b("armurerie"),
-        " (armes, munitions, accessoires, armes de collection), vendue par SCS Firearms, et la galerie ",
+        " (armes, munitions, accessoires, armes historiques), vendue par SCS Firearms, et la galerie ",
         b("Gun Art"),
         " (tirages d'art), vendue par SCS Firearms pour le compte de l'artiste. Les articles 1 à 11 s'appliquent à tous les achats ; l'article 12 ajoute les règles propres aux articles réglementés, l'article 13 celles propres aux tirages Gun Art.",
       ),
@@ -90,7 +90,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
       p(
         "Chaque fiche présente les caractéristiques essentielles de l'article, sa disponibilité et, pour une arme ou des munitions, sa ",
         b("catégorie légale"),
-        " (A à D) et les pièces justificatives qu'elle exige. Les photos sont aussi fidèles que possible ; pour les armes de collection, qui sont des pièces uniques, elles montrent l'objet vendu lui-même.",
+        " (A à D) et les pièces justificatives qu'elle exige. Les photos sont aussi fidèles que possible ; pour les armes historiques, qui sont des pièces uniques, elles montrent l'objet vendu lui-même.",
       ),
     ],
   },
@@ -195,7 +195,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
         " (articles 1641 à 1649 du Code civil), indépendamment de toute garantie commerciale.",
       ),
       p(
-        "Au titre de la garantie de conformité, le client dispose de deux ans à compter de la délivrance de l'article pour obtenir sa mise en conformité (réparation ou remplacement) ou, à défaut, une réduction du prix ou la résolution du contrat. Durant ce délai, il n'a pas à prouver que le défaut existait au moment de la délivrance. Pour une arme de collection vendue d'occasion, ce délai de présomption est de ",
+        "Au titre de la garantie de conformité, le client dispose de deux ans à compter de la délivrance de l'article pour obtenir sa mise en conformité (réparation ou remplacement) ou, à défaut, une réduction du prix ou la résolution du contrat. Durant ce délai, il n'a pas à prouver que le défaut existait au moment de la délivrance. Pour une arme historique vendue d'occasion, ce délai de présomption est de ",
         todo("À confirmer : 12 mois pour un bien d'occasion (article L217-7)"),
         ".",
       ),

@@ -17,7 +17,7 @@ const PAGES: { path: string; status?: number }[] = [
   { path: `/gun-art/artiste/${E2E_FIXTURES.artist}` },
   { path: `/gun-art/serie/${E2E_FIXTURES.series}` },
   { path: `/gun-art/theme/${E2E_FIXTURES.theme}` },
-  { path: "/armes-de-collection" },
+  { path: "/armes-historiques" },
   { path: "/blog" },
   { path: `/blog/${E2E_FIXTURES.post}` },
   { path: "/recherche?q=carabine" },

@@ -28,7 +28,7 @@ const groups = [
       { to: "/admin/produits", label: "Produits", icon: "▧" },
       { to: "/admin/imports", label: "Import catalogues", icon: "⇪" },
       { to: "/admin/fournisseurs", label: "Fournisseurs", icon: "◧" },
-      { to: "/admin/armes-anciennes", label: "Armes de collection", icon: "⚑" },
+      { to: "/admin/armes-anciennes", label: "Armes historiques", icon: "⚑" },
       { to: "/admin/tags", label: "Tags", icon: "⌗" },
       { to: "/admin/menu", label: "Menu de la boutique", icon: "☰" },
     ],
@@ -193,7 +193,7 @@ async function signOut() {
   border-radius: var(--radius);
   color: var(--paper-dim);
   /* A dense tool sidebar, not running text: --fs-sm keeps every entry on one
-     line at the fixed rail width ("Armes de collection" wrapped at --fs-base)
+     line at the fixed rail width ("Armes historiques" wrapped at --fs-base)
      while staying on the 14px floor. */
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);

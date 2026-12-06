@@ -8,6 +8,7 @@
 
 import {
   type CollectedProduct,
+  htCentsForTtc,
   type LegalCategory,
   type PriceListRow,
   proposeSalePriceHt,
@@ -180,6 +181,22 @@ function applyRules(product: CollectedProduct, rules: SupplierConfig["rules"], c
   return { category, legalCategory }
 }
 
+const VAT_PCT = 20
+
+/**
+ * The selling price HT to propose: the supplier's recommended retail price when
+ * it gives one, as the HT that shows exactly that TTC in the shop (rounded up
+ * to the cent when no HT does), otherwise the purchase price plus the margin.
+ */
+function proposedPriceHt(product: CollectedProduct, cost: number | null, marginPct: number): number | null {
+  if (product.retailPriceTtc !== undefined) {
+    const ttcCents = Math.round(product.retailPriceTtc * 100)
+    const htCents = htCentsForTtc(ttcCents, VAT_PCT) ?? Math.ceil(ttcCents / (1 + VAT_PCT / 100))
+    return htCents / 100
+  }
+  return cost === null ? null : proposeSalePriceHt(cost, marginPct)
+}
+
 const legalLabel = (l: LegalCategory | null) => (l === null ? null : l === "none" ? "Aucune" : l)
 
 export function buildTriageModel(batches: SupplierBatch[], categories: Category[]): TriageModel {
@@ -206,8 +223,8 @@ export function buildTriageModel(batches: SupplierBatch[], categories: Category[
         legalCategory: legalLabel(proposal.legalCategory),
         supplierLegalClass: product.supplierLegalClass ?? null,
         costPriceHt: cost,
-        priceHt: cost === null ? null : proposeSalePriceHt(cost, batch.config.marginPct),
-        vatPct: 20,
+        priceHt: proposedPriceHt(product, cost, batch.config.marginPct),
+        vatPct: VAT_PCT,
         stockQty: null,
         description: truncate(cleanText(product.description) ?? htmlToText(product.longDescription), MAX_SHORT) ?? null,
         longDescription: longDescription(product),
@@ -234,8 +251,9 @@ const README = [
   "   La colonne « Classement fournisseur » rappelle le classement annoncé par le fournisseur, quand il en donne un.",
   "   ⚠️ La catégorie légale n'est JAMAIS déduite par l'outil : elle n'est pré-remplie que par une règle écrite à la main",
   "   (par exemple « classement fournisseur commençant par B → B »). Vérifiez-la ; une ligne retenue sans elle sera refusée à l'import.",
-  "3. Le prix de vente HT est proposé à partir du prix d'achat et de la marge du fournisseur : ajustez-le librement.",
-  "4. Les lignes « Sans prix » n'ont pas été trouvées dans le tarif : saisissez un prix de vente pour les importer.",
+  "3. Le prix de vente HT est proposé à partir du prix public conseillé TTC du fournisseur quand il en donne un,",
+  "   sinon à partir du prix d'achat et de la marge du fournisseur : ajustez-le librement.",
+  "4. Les lignes « Sans prix » n'ont pas de prix d'achat connu. Si aucun prix de vente n'est proposé, saisissez-en un pour les importer.",
   "5. L'onglet « Prix sans fiche » liste les références du tarif dont aucune fiche n'a été récupérée.",
   "6. Colonne Actif : « oui » met le produit en ligne dès l'import ; laissée vide, il arrive hors ligne, à publier après relecture.",
   "",

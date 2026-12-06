@@ -47,6 +47,27 @@ const batch = (over: Partial<SupplierBatch> = {}): SupplierBatch => ({
 })
 
 describe("buildTriageModel", () => {
+  it("proposes the supplier's recommended retail price, in HT that gives back the exact TTC", () => {
+    const priced = batch({
+      products: [product({ retailPriceTtc: 43 }), product({ supplierSku: "CARA-9", retailPriceTtc: 33.33 })],
+      prices: [
+        { line: 1, ref: "AP-1", price: 20.8, ean: null },
+        { line: 2, ref: "CARA-9", price: 20, ean: null },
+      ],
+    })
+    const [replica, odd] = buildTriageModel([priced], categories).rows
+    // 35.83 HT + 20 % = 43.00 TTC, whatever the margin says.
+    expect(replica).toMatchObject({ costPriceHt: 20.8, priceHt: 35.83, vatPct: 20 })
+    // No HT lands exactly on 33.33 TTC at 20 %: rounded up, it shows 33.34 TTC.
+    expect(odd).toMatchObject({ priceHt: 27.78 })
+  })
+
+  it("still proposes the retail price when the purchase price is unknown", () => {
+    const unpriced = batch({ products: [product({ retailPriceTtc: 43 })], prices: [] })
+    const [row] = buildTriageModel([unpriced], categories).rows
+    expect(row).toMatchObject({ costPriceHt: null, priceHt: 35.83, matchStatus: "Sans prix" })
+  })
+
   it("proposes price, category and — only from a rule — the legal category", () => {
     const model = buildTriageModel([batch()], categories)
     expect(model.stats).toEqual({ matched: 1, no_price: 1, ambiguous: 0 })

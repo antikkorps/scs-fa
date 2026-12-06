@@ -12,9 +12,17 @@ describe("movedPath", () => {
     expect(movedPath("/collection/artiste")).toBe("/gun-art/artiste")
   })
 
+  // 2026-12-06: the client renamed « Armes de collection » to « Armes historiques ».
+  // The query string is kept by the canonical-path middleware, which calls this.
+  it("moves the collection firearms and any page under them to their new name", () => {
+    expect(movedPath("/armes-de-collection")).toBe("/armes-historiques")
+    expect(movedPath("/armes-de-collection/piece")).toBe("/armes-historiques/piece")
+  })
+
   it("leaves every other address alone", () => {
     expect(movedPath("/gun-art")).toBeNull()
-    expect(movedPath("/armes-de-collection")).toBeNull()
+    expect(movedPath("/armes-historiques")).toBeNull()
+    expect(movedPath("/armes-de-collection-x")).toBeNull()
     expect(movedPath("/collections")).toBeNull()
     expect(movedPath("/boutique/collection")).toBeNull()
   })

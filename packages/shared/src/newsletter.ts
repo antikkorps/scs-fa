@@ -30,6 +30,6 @@ export const NEWSLETTER_CONSENT_PROOF_YEARS = 5
 /** Wording shown next to each opt-in checkbox (front + transactional emails). */
 export const NEWSLETTER_SEGMENT_LABELS: Record<NewsletterSegment, string> = {
   armurerie: "Armurerie — nouveautés, réassorts et conseils",
-  collection: "Armes de collection — pièces historiques et arrivages",
+  collection: "Armes historiques — pièces uniques et arrivages",
   gun_art: "Gun Art — nouvelles séries et tirages limités",
 }

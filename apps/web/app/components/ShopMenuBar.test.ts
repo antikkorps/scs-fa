@@ -95,7 +95,7 @@ describe("ShopMenuBar", () => {
     const signatures = wrapper.find(".shop-bar__signatures")
     expect(signatures.attributes("aria-label")).toBe("Signatures de la maison")
     const links = signatures.findAll("a.nav__link--feature").map((link) => link.attributes("href"))
-    expect(links).toEqual(["/armes-de-collection", "/gun-art"])
+    expect(links).toEqual(["/armes-historiques", "/gun-art"])
   })
 
   it("opens a panel for each signature, so both behave alike", async () => {

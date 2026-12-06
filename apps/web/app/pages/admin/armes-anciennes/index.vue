@@ -3,7 +3,7 @@ import type { CatalogueColumn } from "~/components/AdminCatalogueList.vue"
 import type { AdminAncientWeaponListItem } from "~/types/admin-catalogue"
 
 definePageMeta({ layout: "admin", middleware: "admin" })
-useHead({ title: "Armes de collection — Administration SCS" })
+useHead({ title: "Armes historiques — Administration SCS" })
 
 const api = useApi()
 const { data, pending, error, refresh } = await useAsyncData(
@@ -30,8 +30,8 @@ const rows = computed(() => data.value?.data ?? [])
   <div>
     <header class="head">
       <div>
-        <p class="eyebrow">Collection</p>
-        <h1>Armes de collection</h1>
+        <p class="eyebrow">Catalogue</p>
+        <h1>Armes historiques</h1>
       </div>
       <NuxtLink to="/admin/armes-anciennes/nouvelle" class="btn-add">+ Nouvelle pièce</NuxtLink>
     </header>
