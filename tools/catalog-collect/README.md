@@ -38,7 +38,22 @@ Every request goes through `PoliteClient` (`src/http.ts`). It:
 | Humbert | families, then "Voir plus" batches, then each model's sibling articles | Supplier legal class (C1b, B2abis…) kept in its own column. No EAN. |
 | Toro Distribution | product sitemap (whole catalogue) or category pagination | `data-product` JSON. `wholesale_price` is never stored. |
 | ESP France | stale sitemap plus the first page of each category | `robots.txt` forbids pagination, so coverage is partial **by design**. |
+| Europarm | none: its reseller export (`pnpm convert`, below) | The export holds the whole catalogue, both prices and the legal class. Photos are public files named in it. |
 | Armurerie de Paris | none | `robots.txt` disallows everything and there is no online catalogue. Enter by hand or through the import. |
+
+## Supplier exports (no crawl)
+
+Europarm hands resellers its whole catalogue as one Excel export, downloaded by the client from its distributor area. Nothing is crawled: the export becomes the same `work/collected/<supplier>.jsonl` a collection writes, and replaces the previous one.
+
+```bash
+pnpm convert europarm work/price-lists/Europ-Arm-export-produits-revendeurs-<date>.xlsx
+pnpm triage --supplier europarm
+```
+
+- **Purchase price**: "Prix revendeur HT". **Selling price**: the supplier's "Prix public conseillé TTC", proposed as the HT that shows exactly that TTC (the client's choice, 2026-12-06), instead of a margin. A row without it falls back to the margin.
+- **Legal category**: the export's "Catégorie armes" is taken as is, through the `europarm` rules in `config.example.json` (A, B, C, D, "Vente libre" → Aucune). This mapping is the client's decision (2026-12-06); the tool still never derives one by itself.
+- **Photos**: `https://europarm.fr/files/bibliotheque/photos-produits/<Photo N>`, full size, public. **Source URL**: `https://europarm.fr/fr/produit-<ID produit>`.
+- Rows that cannot become a product (no reference, no name) are listed in `work/collected/europarm.errors.jsonl`, with their Excel line.
 
 ## Pro areas (signed-in collection)
 

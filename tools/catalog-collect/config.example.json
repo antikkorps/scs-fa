@@ -64,6 +64,35 @@
           "legalCategory": "C"
         }
       ]
+    },
+    "europarm": {
+      "rules": [
+        {
+          "match": "^A$",
+          "field": "supplierLegalClass",
+          "legalCategory": "A"
+        },
+        {
+          "match": "^B$",
+          "field": "supplierLegalClass",
+          "legalCategory": "B"
+        },
+        {
+          "match": "^C$",
+          "field": "supplierLegalClass",
+          "legalCategory": "C"
+        },
+        {
+          "match": "^D$",
+          "field": "supplierLegalClass",
+          "legalCategory": "D"
+        },
+        {
+          "match": "^Vente libre$",
+          "field": "supplierLegalClass",
+          "legalCategory": "none"
+        }
+      ]
     }
   }
 }
