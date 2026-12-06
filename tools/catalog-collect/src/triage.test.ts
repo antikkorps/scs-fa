@@ -185,6 +185,31 @@ describe("writeTriageWorkbook", () => {
     expect(wb.getWorksheet("Prix sans fiche")?.getRow(2).getCell(2).value).toBe("ORPHAN")
   })
 
+  // Fred's feedback 2026-12-06: the subcategory and supplier columns had no drop-down.
+  it("offers the site's subcategories and the workbook's suppliers as drop-downs", async () => {
+    const withSubcategories = [
+      { slug: "aide-visee", name: "Aides à la visée", subcategories: ["Lunettes de visée", "Viseurs point rouge"] },
+      { slug: "arme-longue", name: "Armes longues", subcategories: ["Fusils"] },
+    ]
+    const file = await writeTriageWorkbook(buildTriageModel([batch()], withSubcategories), withSubcategories)
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(file as unknown as ArrayBuffer)
+    const validations = Object.values(
+      (wb.getWorksheet("À trier") as unknown as { dataValidations: { model: Record<string, { formulae: string[] }> } })
+        .dataValidations.model,
+    ).map((v) => v.formulae[0])
+    // Three subcategories plus « Aucune »; one supplier.
+    expect(validations).toEqual(expect.arrayContaining(["Listes!$C$1:$C$4", "Listes!$B$1:$B$1"]))
+    const lists = wb.getWorksheet("Listes")
+    expect(lists?.getColumn(3).values.filter(Boolean)).toEqual([
+      "Lunettes de visée",
+      "Viseurs point rouge",
+      "Fusils",
+      "Aucune",
+    ])
+    expect(lists?.getCell("B1").value).toBe("BGM Winfield")
+  })
+
   it("warns that the supplier must exist in the back office before the import (story 12.5)", async () => {
     const file = await writeTriageWorkbook(buildTriageModel([batch()], categories), categories)
     const wb = new ExcelJS.Workbook()

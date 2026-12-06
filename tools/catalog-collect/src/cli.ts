@@ -104,9 +104,11 @@ async function loadCategories(config: TriageConfig): Promise<Category[]> {
   }
   const res = await fetch(`${config.apiBaseUrl.replace(/\/$/, "")}/api/product-categories`)
   if (!res.ok) throw new Error(`Categories: HTTP ${res.status} from ${config.apiBaseUrl}`)
-  const body = (await res.json()) as { data: Category[] }
+  const body = (await res.json()) as { data: { slug: string; name: string; subcategories?: { name: string }[] }[] }
   // Gun Art has its own editor: it is never offered to the import.
-  return body.data.filter((c) => c.slug !== "gun-art").map(({ slug, name }) => ({ slug, name }))
+  return body.data
+    .filter((c) => c.slug !== "gun-art")
+    .map(({ slug, name, subcategories = [] }) => ({ slug, name, subcategories: subcategories.map((s) => s.name) }))
 }
 
 async function triage(args: string[]) {

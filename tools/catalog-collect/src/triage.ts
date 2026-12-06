@@ -56,7 +56,9 @@ export const triageConfigSchema = z.object({
   /** Base URL of the API, to read the product categories offered in the drop-down. */
   apiBaseUrl: z.string().url().optional(),
   /** Or the categories themselves, when working offline. */
-  categories: z.array(z.object({ slug: z.string(), name: z.string() })).optional(),
+  categories: z
+    .array(z.object({ slug: z.string(), name: z.string(), subcategories: z.array(z.string()).optional() }))
+    .optional(),
   suppliers: z.record(z.string(), supplierConfigSchema).default({}),
 })
 
@@ -66,6 +68,8 @@ export type TriageConfig = z.infer<typeof triageConfigSchema>
 export interface Category {
   slug: string
   name: string
+  /** Its subcategories' names (story 12.15a), offered in the workbook's drop-down. */
+  subcategories?: string[]
 }
 
 // --- Model -----------------------------------------------------------------
@@ -233,9 +237,14 @@ export async function writeTriageWorkbook(model: TriageModel, categories: Catego
   wb.creator = "SCS Firearms — collecte catalogues"
   wb.created = new Date()
 
-  // No supplier drop-down: this tool never sees the site's database. The import
-  // checks the name against the declared suppliers instead.
-  addCatalogSheet(wb, "À trier", model.rows, { categoryNames: categories.map((category) => category.name) })
+  // This tool never sees the site's declared suppliers: the drop-down offers the
+  // workbook's own, so a row added by hand cannot misspell one. The import still
+  // checks each name against the declared suppliers.
+  addCatalogSheet(wb, "À trier", model.rows, {
+    categoryNames: categories.map((category) => category.name),
+    subcategoryNames: categories.flatMap((category) => category.subcategories ?? []),
+    supplierNames: [...new Set(model.rows.flatMap((row) => (typeof row.supplier === "string" ? [row.supplier] : [])))],
+  })
 
   const orphans = wb.addWorksheet("Prix sans fiche", { views: [{ state: "frozen", ySplit: 1 }] })
   orphans.columns = [
