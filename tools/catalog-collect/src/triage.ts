@@ -54,10 +54,12 @@ export const supplierConfigSchema = z.object({
 })
 
 export const triageConfigSchema = z.object({
-  /** Base URL of the API, to read the product categories offered in the drop-down. */
+  /** The site (production for a workbook the client fills), whose categories and subcategories feed the drop-downs. */
   apiBaseUrl: z.string().url().optional(),
-  /** Or the categories themselves, when working offline. */
-  categories: z.array(z.object({ slug: z.string(), name: z.string() })).optional(),
+  /** The categories themselves, used only without apiBaseUrl (offline). */
+  categories: z
+    .array(z.object({ slug: z.string(), name: z.string(), subcategories: z.array(z.string()).optional() }))
+    .optional(),
   suppliers: z.record(z.string(), supplierConfigSchema).default({}),
 })
 
@@ -67,6 +69,23 @@ export type TriageConfig = z.infer<typeof triageConfigSchema>
 export interface Category {
   slug: string
   name: string
+  /** Its subcategories' names (story 12.15a), offered in the workbook's drop-down. */
+  subcategories?: string[]
+}
+
+/** A category as the site's public API lists it (`GET /api/product-categories`). */
+export interface ApiCategory {
+  slug: string
+  name: string
+  subcategories?: { name: string }[]
+}
+
+/** The categories the import accepts, with their subcategories' names. */
+export function categoriesFromApi(data: ApiCategory[]): Category[] {
+  // Gun Art has its own editor: it is never offered to the import.
+  return data
+    .filter((category) => category.slug !== "gun-art")
+    .map(({ slug, name, subcategories = [] }) => ({ slug, name, subcategories: subcategories.map((s) => s.name) }))
 }
 
 // --- Model -----------------------------------------------------------------
@@ -251,9 +270,14 @@ export async function writeTriageWorkbook(model: TriageModel, categories: Catego
   wb.creator = "SCS Firearms — collecte catalogues"
   wb.created = new Date()
 
-  // No supplier drop-down: this tool never sees the site's database. The import
-  // checks the name against the declared suppliers instead.
-  addCatalogSheet(wb, "À trier", model.rows, { categoryNames: categories.map((category) => category.name) })
+  // This tool never sees the site's declared suppliers: the drop-down offers the
+  // workbook's own, so a row added by hand cannot misspell one. The import still
+  // checks each name against the declared suppliers.
+  addCatalogSheet(wb, "À trier", model.rows, {
+    categoryNames: categories.map((category) => category.name),
+    subcategoryNames: categories.flatMap((category) => category.subcategories ?? []),
+    supplierNames: [...new Set(model.rows.flatMap((row) => (typeof row.supplier === "string" ? [row.supplier] : [])))],
+  })
 
   const orphans = wb.addWorksheet("Prix sans fiche", { views: [{ state: "frozen", ySplit: 1 }] })
   orphans.columns = [
