@@ -14,7 +14,7 @@ useHead({ title: "Newsletter — Administration SCS" })
 
 const SEGMENT_LABELS: Record<NewsletterSegment, string> = {
   armurerie: "Armurerie",
-  collection: "Armes de collection",
+  collection: "Armes historiques",
   gun_art: "Gun Art",
 }
 

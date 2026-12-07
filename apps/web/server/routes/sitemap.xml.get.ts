@@ -89,7 +89,7 @@ export default defineEventHandler(async (event) => {
     ...(ancient.length > 0
       ? [
           {
-            loc: `${siteUrl}/armes-de-collection`,
+            loc: `${siteUrl}/armes-historiques`,
             lastmod: latest(ancient.map(dated)),
             changefreq: "weekly" as const,
             priority: 0.8,

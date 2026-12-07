@@ -36,7 +36,7 @@ describe("AppHeader", () => {
   it("highlights the collection and Gun Art in the second row", async () => {
     const wrapper = await mountSuspended(AppHeader)
     const featured = wrapper.findAll(".hdr__shop .nav__link--feature").map((link) => link.attributes("href"))
-    expect(featured).toEqual(["/armes-de-collection", "/gun-art"])
+    expect(featured).toEqual(["/armes-historiques", "/gun-art"])
   })
 
   it("draws the shop menu's tabs in a second row", async () => {

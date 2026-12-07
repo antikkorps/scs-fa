@@ -22,6 +22,6 @@ describe("SignaturePanel", () => {
   it("pitches the collection with its pieces for sale and those already sold", async () => {
     const wrapper = await mountSuspended(SignaturePanel, { props: { signature: signature("collection") } })
     const targets = wrapper.findAll("a.mega__cta").map((cta) => cta.attributes("href"))
-    expect(targets).toEqual(["/armes-de-collection", "/armes-de-collection?vendues=1"])
+    expect(targets).toEqual(["/armes-historiques", "/armes-historiques?vendues=1"])
   })
 })

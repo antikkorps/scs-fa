@@ -22,7 +22,7 @@ const { reopen } = useConsent()
         <NuxtLink to="/boutique">Armurerie</NuxtLink>
         <!-- Story 12.15c: the shop menu's tabs, as Fred arranges them. -->
         <NuxtLink v-for="tab in tabs" :key="tab.path" :to="tab.href ?? ''">{{ tab.label }}</NuxtLink>
-        <NuxtLink to="/armes-de-collection">Armes de collection</NuxtLink>
+        <NuxtLink to="/armes-historiques">Armes historiques</NuxtLink>
         <!-- Moved from the old Armurerie mega-menu (story 12.15c); the tag's own
              page, or the menu entry standing for it. -->
         <NuxtLink :to="tagPath('occasion')">Armes d'occasion</NuxtLink>
@@ -44,7 +44,7 @@ const { reopen } = useConsent()
           variant="bare"
           source="/"
           title="Rester informé"
-          description="Nouveautés de l'armurerie, pièces de collection et tirages Gun Art. Quelques envois par an, désabonnement en un clic."
+          description="Nouveautés de l'armurerie, pièces historiques et tirages Gun Art. Quelques envois par an, désabonnement en un clic."
         />
       </div>
     </div>

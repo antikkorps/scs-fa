@@ -56,7 +56,7 @@ export default defineEventHandler(async (event) => {
     <title>SCS Firearms — Le Journal</title>
     <link>${escapeXml(`${siteUrl}/blog`)}</link>
     <atom:link href="${escapeXml(`${siteUrl}/blog/rss.xml`)}" rel="self" type="application/rss+xml" />
-    <description>Histoires &amp; coulisses de l'armurerie de collection et des éditions Gun Art.</description>
+    <description>Histoires &amp; coulisses de l'armurerie historique et des éditions Gun Art.</description>
     <language>fr-FR</language>
 ${entries}
   </channel>

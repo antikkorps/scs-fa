@@ -29,6 +29,7 @@ export const RESERVED_MENU_SLUGS = [
   "admin",
   "api",
   "armes-de-collection",
+  "armes-historiques",
   "blog",
   "boutique",
   "cgv",

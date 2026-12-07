@@ -85,7 +85,7 @@ The rules that protect the client's accounts:
 
 ## `work/` (git-ignored: the client's business data)
 
-- `work/config.json`: see `config.example.json`. For each supplier it holds:
+- `work/config.json`, see `config.example.json`. Its `apiBaseUrl` is **the production site** (`https://www.scs-firearms.com`) for a workbook the client fills: its categories and subcategories, read from the public `/api/product-categories`, feed the drop-downs, so nothing can be misspelt. A `categories` list (`[{ slug, name, subcategories? }]`) is only used without `apiBaseUrl`, offline: typed by hand, it goes stale. For each supplier, the file holds:
   - `marginPct`: margin on the selling price, the same definition as the profitability report;
   - `priceList`: the file, plus which headers hold the reference, the price and optionally the EAN. The header row is found even under title lines;
   - `rules`: regex on the supplier category or the product name, mapped to a proposed category. A legal category is proposed **only** where a human wrote it into a rule.
@@ -96,9 +96,9 @@ The rules that protect the client's accounts:
 
 The workbook has four sheets:
 
-- **À trier**: one row per article, in exactly the columns the import reads back (`CATALOG_IMPORT_COLUMNS`). Articles that matched the price list come first. There are drop-downs for *Importer*, *Actif*, *Catégorie* and *Catégorie légale*. The sheet itself is written by `addCatalogSheet` (`@armurier/shared/spreadsheet`), the same function the back-office catalogue export uses (story 12.4).
+- **À trier**: one row per article, in exactly the columns the import reads back (`CATALOG_IMPORT_COLUMNS`). Articles that matched the price list come first. There are drop-downs for *Importer*, *Actif*, *Réservé pro*, *Fournisseur* (the workbook's own suppliers), *Catégorie*, *Sous-catégorie* and *Catégorie légale*. The sheet itself is written by `addCatalogSheet` (`@armurier/shared/spreadsheet`), the same function the back-office catalogue export uses (story 12.4).
 - **Prix sans fiche**: price-list references for which no product sheet was collected. Nothing disappears silently.
 - **Lisez-moi**: the instructions for the client.
-- **Listes** (hidden): the source of the category drop-down.
+- **Listes** (hidden): the source of the category, supplier and subcategory drop-downs.
 
 Reconciliation matches on the **normalised supplier reference** (case, spaces, dashes and dots ignored; leading zeros kept), then on the EAN. A reference that appears twice in a price list is reported as ambiguous. It is **never** resolved by picking one of the two prices.
