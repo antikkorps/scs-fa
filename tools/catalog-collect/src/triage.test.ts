@@ -4,6 +4,7 @@ import ExcelJS from "exceljs"
 import { describe, expect, it } from "vitest"
 import {
   buildTriageModel,
+  categoriesFromApi,
   pricesFromCollection,
   type SupplierBatch,
   supplierConfigSchema,
@@ -46,6 +47,27 @@ const batch = (over: Partial<SupplierBatch> = {}): SupplierBatch => ({
 })
 
 describe("buildTriageModel", () => {
+  it("proposes the supplier's recommended retail price, in HT that gives back the exact TTC", () => {
+    const priced = batch({
+      products: [product({ retailPriceTtc: 43 }), product({ supplierSku: "CARA-9", retailPriceTtc: 33.33 })],
+      prices: [
+        { line: 1, ref: "AP-1", price: 20.8, ean: null },
+        { line: 2, ref: "CARA-9", price: 20, ean: null },
+      ],
+    })
+    const [replica, odd] = buildTriageModel([priced], categories).rows
+    // 35.83 HT + 20 % = 43.00 TTC, whatever the margin says.
+    expect(replica).toMatchObject({ costPriceHt: 20.8, priceHt: 35.83, vatPct: 20 })
+    // No HT lands exactly on 33.33 TTC at 20 %: rounded up, it shows 33.34 TTC.
+    expect(odd).toMatchObject({ priceHt: 27.78 })
+  })
+
+  it("still proposes the retail price when the purchase price is unknown", () => {
+    const unpriced = batch({ products: [product({ retailPriceTtc: 43 })], prices: [] })
+    const [row] = buildTriageModel([unpriced], categories).rows
+    expect(row).toMatchObject({ costPriceHt: null, priceHt: 35.83, matchStatus: "Sans prix" })
+  })
+
   it("proposes price, category and — only from a rule — the legal category", () => {
     const model = buildTriageModel([batch()], categories)
     expect(model.stats).toEqual({ matched: 1, no_price: 1, ambiguous: 0 })
@@ -148,6 +170,21 @@ describe("buildTriageModel", () => {
   })
 })
 
+describe("categoriesFromApi", () => {
+  it("keeps every category but Gun Art, with its subcategories' names", () => {
+    expect(
+      categoriesFromApi([
+        { slug: "aide-visee", name: "Aides à la visée", subcategories: [{ name: "Lunettes de visée" }] },
+        { slug: "gun-art", name: "Gun Art", subcategories: [] },
+        { slug: "munition", name: "Munitions" },
+      ]),
+    ).toEqual([
+      { slug: "aide-visee", name: "Aides à la visée", subcategories: ["Lunettes de visée"] },
+      { slug: "munition", name: "Munitions", subcategories: [] },
+    ])
+  })
+})
+
 describe("writeTriageWorkbook", () => {
   it("round-trips through the admin import: same columns, and a row a human completed is valid", async () => {
     const model = buildTriageModel([batch()], categories)
@@ -183,6 +220,60 @@ describe("writeTriageWorkbook", () => {
     ).map((v) => v.formulae[0])
     expect(validations).toEqual(expect.arrayContaining(['"oui,non"', '"A,B,C,D,Aucune"', "Listes!$A$1:$A$2"]))
     expect(wb.getWorksheet("Prix sans fiche")?.getRow(2).getCell(2).value).toBe("ORPHAN")
+  })
+
+  // Fred's feedback 2026-12-06: the subcategory and supplier columns had no drop-down.
+  it("puts each list on its own column, suppliers once each", async () => {
+    const withSubcategories = [{ slug: "aide-visee", name: "Aides à la visée", subcategories: ["Lunettes de visée"] }]
+    const other = batch({ supplier: "Europarm", products: [product({ supplier: "Europarm", supplierSku: "E-1" })] })
+    const model = buildTriageModel([batch(), other], withSubcategories)
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load((await writeTriageWorkbook(model, withSubcategories)) as unknown as ArrayBuffer)
+    const sheet = wb.getWorksheet("À trier") as ExcelJS.Worksheet & {
+      dataValidations: { model: Record<string, { formulae: string[] }> }
+    }
+    // A loaded workbook knows its columns by header, not by the keys it was written with.
+    const formulaOn = (header: string) => {
+      const index = (sheet.getRow(1).values as unknown[]).indexOf(header)
+      const letter = sheet.getColumn(index).letter
+      return Object.entries(sheet.dataValidations.model).find(([address]) => address.startsWith(`${letter}2`))?.[1]
+        .formulae[0]
+    }
+    expect(formulaOn("Sous-catégorie")).toBe("Listes!$C$1:$C$2")
+    expect(formulaOn("Fournisseur")).toBe("Listes!$B$1:$B$2")
+    expect(formulaOn("Catégorie")).toBe("Listes!$A$1:$A$1")
+  })
+
+  it("adds no subcategory drop-down when the site has none", async () => {
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(
+      (await writeTriageWorkbook(buildTriageModel([batch()], categories), categories)) as unknown as ArrayBuffer,
+    )
+    expect(wb.getWorksheet("Listes")?.getColumn(3).values.filter(Boolean)).toEqual([])
+  })
+
+  it("offers the site's subcategories and the workbook's suppliers as drop-downs", async () => {
+    const withSubcategories = [
+      { slug: "aide-visee", name: "Aides à la visée", subcategories: ["Lunettes de visée", "Viseurs point rouge"] },
+      { slug: "arme-longue", name: "Armes longues", subcategories: ["Fusils"] },
+    ]
+    const file = await writeTriageWorkbook(buildTriageModel([batch()], withSubcategories), withSubcategories)
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(file as unknown as ArrayBuffer)
+    const validations = Object.values(
+      (wb.getWorksheet("À trier") as unknown as { dataValidations: { model: Record<string, { formulae: string[] }> } })
+        .dataValidations.model,
+    ).map((v) => v.formulae[0])
+    // Three subcategories plus « Aucune »; one supplier.
+    expect(validations).toEqual(expect.arrayContaining(["Listes!$C$1:$C$4", "Listes!$B$1:$B$1"]))
+    const lists = wb.getWorksheet("Listes")
+    expect(lists?.getColumn(3).values.filter(Boolean)).toEqual([
+      "Lunettes de visée",
+      "Viseurs point rouge",
+      "Fusils",
+      "Aucune",
+    ])
+    expect(lists?.getCell("B1").value).toBe("BGM Winfield")
   })
 
   it("warns that the supplier must exist in the back office before the import (story 12.5)", async () => {

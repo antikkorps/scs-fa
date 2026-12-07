@@ -38,7 +38,22 @@ Every request goes through `PoliteClient` (`src/http.ts`). It:
 | Humbert | families, then "Voir plus" batches, then each model's sibling articles | Supplier legal class (C1b, B2abis…) kept in its own column. No EAN. |
 | Toro Distribution | product sitemap (whole catalogue) or category pagination | `data-product` JSON. `wholesale_price` is never stored. |
 | ESP France | stale sitemap plus the first page of each category | `robots.txt` forbids pagination, so coverage is partial **by design**. |
+| Europarm | none: its reseller export (`pnpm convert`, below) | The export holds the whole catalogue, both prices and the legal class. Photos are public files named in it. |
 | Armurerie de Paris | none | `robots.txt` disallows everything and there is no online catalogue. Enter by hand or through the import. |
+
+## Supplier exports (no crawl)
+
+Europarm hands resellers its whole catalogue as one Excel export, downloaded by the client from its distributor area. Nothing is crawled: the export becomes the same `work/collected/<supplier>.jsonl` a collection writes, and replaces the previous one.
+
+```bash
+pnpm convert europarm work/price-lists/Europ-Arm-export-produits-revendeurs-<date>.xlsx
+pnpm triage --supplier europarm
+```
+
+- **Purchase price**: "Prix revendeur HT". **Selling price**: the supplier's "Prix public conseillé TTC", proposed as the HT that shows exactly that TTC (the client's choice, 2026-12-06), instead of a margin. A row without it falls back to the margin.
+- **Legal category**: the export's "Catégorie armes" is taken as is, through the `europarm` rules in `config.example.json` (A, B, C, D, "Vente libre" → Aucune). This mapping is the client's decision (2026-12-06); the tool still never derives one by itself.
+- **Photos**: `https://europarm.fr/files/bibliotheque/photos-produits/<Photo N>`, full size, public. **Source URL**: `https://europarm.fr/fr/produit-<ID produit>`.
+- Rows that cannot become a product (no reference, no name) are listed in `work/collected/europarm.errors.jsonl`, with their Excel line.
 
 ## Pro areas (signed-in collection)
 
@@ -70,7 +85,7 @@ The rules that protect the client's accounts:
 
 ## `work/` (git-ignored: the client's business data)
 
-- `work/config.json`: see `config.example.json`. For each supplier it holds:
+- `work/config.json`, see `config.example.json`. Its `apiBaseUrl` is **the production site** (`https://www.scs-firearms.com`) for a workbook the client fills: its categories and subcategories, read from the public `/api/product-categories`, feed the drop-downs, so nothing can be misspelt. A `categories` list (`[{ slug, name, subcategories? }]`) is only used without `apiBaseUrl`, offline: typed by hand, it goes stale. For each supplier, the file holds:
   - `marginPct`: margin on the selling price, the same definition as the profitability report;
   - `priceList`: the file, plus which headers hold the reference, the price and optionally the EAN. The header row is found even under title lines;
   - `rules`: regex on the supplier category or the product name, mapped to a proposed category. A legal category is proposed **only** where a human wrote it into a rule.
@@ -81,9 +96,9 @@ The rules that protect the client's accounts:
 
 The workbook has four sheets:
 
-- **À trier**: one row per article, in exactly the columns the import reads back (`CATALOG_IMPORT_COLUMNS`). Articles that matched the price list come first. There are drop-downs for *Importer*, *Actif*, *Catégorie* and *Catégorie légale*. The sheet itself is written by `addCatalogSheet` (`@armurier/shared/spreadsheet`), the same function the back-office catalogue export uses (story 12.4).
+- **À trier**: one row per article, in exactly the columns the import reads back (`CATALOG_IMPORT_COLUMNS`). Articles that matched the price list come first. There are drop-downs for *Importer*, *Actif*, *Réservé pro*, *Fournisseur* (the workbook's own suppliers), *Catégorie*, *Sous-catégorie* and *Catégorie légale*. The sheet itself is written by `addCatalogSheet` (`@armurier/shared/spreadsheet`), the same function the back-office catalogue export uses (story 12.4).
 - **Prix sans fiche**: price-list references for which no product sheet was collected. Nothing disappears silently.
 - **Lisez-moi**: the instructions for the client.
-- **Listes** (hidden): the source of the category drop-down.
+- **Listes** (hidden): the source of the category, supplier and subcategory drop-downs.
 
 Reconciliation matches on the **normalised supplier reference** (case, spaces, dashes and dots ignored; leading zeros kept), then on the EAN. A reference that appears twice in a price list is reported as ambiguous. It is **never** resolved by picking one of the two prices.

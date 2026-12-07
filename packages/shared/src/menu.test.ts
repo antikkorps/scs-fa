@@ -84,6 +84,8 @@ describe("menuEntryShapeIssue", () => {
   // A tab's address is /<slug>: it must not take a page the site already has.
   it("keeps the site's own pages off the tabs, not off the sub-entries", () => {
     expect(RESERVED_MENU_SLUGS).toContain("panier")
+    // The old address of a renamed section stays reserved: it redirects (story 12.16g).
+    expect(RESERVED_MENU_SLUGS).toEqual(expect.arrayContaining(["armes-historiques", "armes-de-collection"]))
     expect(menuEntryShapeIssue({ ...entry, kind: "group", slug: "panier" })).toMatch(/reserved/)
     expect(menuEntryShapeIssue({ ...entry, kind: "group", slug: "panier", parentId: "p" })).toBeNull()
   })

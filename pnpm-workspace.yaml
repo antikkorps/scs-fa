@@ -55,7 +55,8 @@ overrides:
   "node-forge@<1.4.1": "1.4.3"
   # Audit of 2026-12-04 (advisories of 2026-11-28), all build/dev tooling only.
   # cross-spawn: command/argument injection on Windows (via execa, Nuxt devtools).
-  "cross-spawn@>=7.0.0 <7.1.0": "7.1.0"
+  # 7.1.1 (advisory found 2026-12-06): command injection when the command is not a plain program name.
+  "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
   # ws: pong flood DoS (via @nuxt/devtools).
   "ws@>=8.0.0 <8.23.0": "8.23.0"
   # tar: non-finite PAX size, the one tar advisory fixed in 7.x (see auditConfig).
@@ -98,3 +99,5 @@ auditConfig:
     - GHSA-72fp-85cc-g945
     - GHSA-xm6h-2993-3ch9
     - GHSA-9hmx-4f52-v64x
+    # Same reason (advisory found 2026-12-06): unbounded allocation bypassing maxDecompressionRatio.
+    - GHSA-9239-v992-p74f

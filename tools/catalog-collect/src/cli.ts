@@ -3,6 +3,7 @@
 //   pnpm collect <supplier> [--only <pattern>]... [--limit <n>]
 //   pnpm triage [--supplier <id>]... [--out <file.xlsx>]
 //   pnpm collect --list
+//   pnpm convert <supplier> <file>     (a supplier's catalogue export, see convert.ts)
 //
 // Everything it reads and writes lives under ./work (git-ignored): the page
 // cache, the collected products, the supplier price lists and config.json.
@@ -17,10 +18,13 @@ import { readSpreadsheet } from "@armurier/shared/spreadsheet"
 import type { Credentials, SupplierAdapter } from "./adapter.js"
 import { ADAPTERS, adapterById } from "./adapters/index.js"
 import { readCollected, runCollection } from "./collect.js"
+import { convert } from "./convert.js"
 import { PoliteClient } from "./http.js"
 import {
+  type ApiCategory,
   buildTriageModel,
   type Category,
+  categoriesFromApi,
   pricesFromCollection,
   type SupplierBatch,
   supplierConfigSchema,
@@ -96,17 +100,20 @@ async function loadConfig(): Promise<TriageConfig> {
   return triageConfigSchema.parse(raw ? JSON.parse(raw) : {})
 }
 
+// The site's own lists come first: a list typed into config.json goes stale (a
+// workbook went out without Coutellerie nor any subcategory, 2026-12-06) and is
+// only the fallback for working offline.
 async function loadCategories(config: TriageConfig): Promise<Category[]> {
-  if (config.categories) return config.categories
   if (!config.apiBaseUrl) {
-    log("⚠️  No categories (config.categories or apiBaseUrl): the category column gets no drop-down")
-    return []
+    if (config.categories) log("⚠️  Categories from config.json, not from the site: check they are current")
+    else log("⚠️  No categories (config.categories or apiBaseUrl): the category column gets no drop-down")
+    return config.categories ?? []
   }
+  log(`Categories and subcategories from ${config.apiBaseUrl}`)
   const res = await fetch(`${config.apiBaseUrl.replace(/\/$/, "")}/api/product-categories`)
   if (!res.ok) throw new Error(`Categories: HTTP ${res.status} from ${config.apiBaseUrl}`)
-  const body = (await res.json()) as { data: Category[] }
-  // Gun Art has its own editor: it is never offered to the import.
-  return body.data.filter((c) => c.slug !== "gun-art").map(({ slug, name }) => ({ slug, name }))
+  const body = (await res.json()) as { data: ApiCategory[] }
+  return categoriesFromApi(body.data)
 }
 
 async function triage(args: string[]) {
@@ -148,7 +155,7 @@ async function triage(args: string[]) {
       const collected = pricesFromCollection(products)
       if (collected.length > 0) {
         prices = collected
-        log(`${id}: no price list — ${collected.length} purchase prices read from the pro area`)
+        log(`${id}: no price list — ${collected.length} purchase prices read from the collection (pro area or export)`)
       } else {
         log(`${id}: no price list configured — every article will be "Sans prix"`)
       }
@@ -178,9 +185,12 @@ const [command, ...rest] = process.argv.slice(2)
 try {
   if (command === "collect") await collect(rest)
   else if (command === "triage") await triage(rest)
-  else {
+  else if (command === "convert") {
+    await mkdir(COLLECTED, { recursive: true })
+    await convert(rest, COLLECTED, log)
+  } else {
     console.error(
-      "Usage: cli.ts collect <supplier>… [--only <pattern>] [--limit <n>] | collect --list | triage [--supplier <id>]… [--out <file>]",
+      "Usage: cli.ts collect <supplier>… [--only <pattern>] [--limit <n>] | collect --list | convert <supplier> <file> | triage [--supplier <id>]… [--out <file>]",
     )
     process.exit(2)
   }

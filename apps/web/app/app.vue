@@ -44,7 +44,7 @@ useHead({
         name: "SCS Firearms",
         url: siteUrl,
         description:
-          "Armurerie en ligne réglementée — armes de chasse et de tir, armes de collection, munitions et accessoires — et Gun Art, des tirages d'art photographiques en édition strictement limitée, signés et numérotés.",
+          "Armurerie en ligne réglementée — armes de chasse et de tir, armes historiques, munitions et accessoires — et Gun Art, des tirages d'art photographiques en édition strictement limitée, signés et numérotés.",
         department: [
           {
             "@type": "OnlineStore",

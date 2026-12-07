@@ -21,7 +21,7 @@ const props = withDefaults(
     source: undefined,
     title: "Se tenir informé des arrivées",
     description:
-      "Nouveautés, pièces de collection et tirages Gun Art — quelques envois par an, jamais de revente d'adresse.",
+      "Nouveautés, pièces historiques et tirages Gun Art — quelques envois par an, jamais de revente d'adresse.",
     variant: "panel",
   },
 )
