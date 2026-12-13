@@ -53,7 +53,9 @@ describe("HeaderMobileNav", () => {
   // Franck, 2026-12-13: the pro space could not be found from the site.
   it("leads a visitor to the pro signup from its foot", async () => {
     const wrapper = await mountSuspended(HeaderMobileNav, { props: { open: true } })
-    const link = [...document.querySelectorAll(".mobile__foot a")].find((a) => a.textContent?.trim() === "Compte professionnel")
+    const link = [...document.querySelectorAll(".mobile__foot a")].find(
+      (a) => a.textContent?.trim() === "Compte professionnel",
+    )
     expect(link?.getAttribute("href")).toBe("/pro/inscription")
     wrapper.unmount()
   })

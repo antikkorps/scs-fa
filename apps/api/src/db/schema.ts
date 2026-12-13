@@ -923,6 +923,20 @@ export const suppliers = pgTable(
   (t) => [uniqueIndex("uq_suppliers_name_ci").on(sql`lower(${t.name})`)],
 )
 
+// Request Fred via Franck, 2026-12-13 — short notes the back-office team
+// leaves itself; shared by every admin. A note outlives its author's account.
+export const adminNotes = pgTable(
+  "admin_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    subject: varchar("subject", { length: 120 }).notNull(),
+    body: text("body").notNull(),
+    authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("idx_admin_notes_created").on(t.createdAt)],
+)
+
 export const suppliersRelations = relations(suppliers, ({ many }) => ({
   products: many(products),
 }))

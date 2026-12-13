@@ -39,7 +39,10 @@ async function previewed() {
   const input = wrapper.find("#catalog-file")
   Object.defineProperty(input.element, "files", { value: [new File(["x"], "catalogue.xlsx")] })
   await input.trigger("change")
-  await wrapper.findAll("button").find((button) => button.text() === "Prévisualiser")?.trigger("click")
+  await wrapper
+    .findAll("button")
+    .find((button) => button.text() === "Prévisualiser")
+    ?.trigger("click")
   await flushPromises()
   return wrapper
 }
