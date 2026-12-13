@@ -6,10 +6,18 @@ import AdminLayout from "./admin.vue"
 
 // The admin pages sit behind the `admin` middleware, which bounces a test
 // navigation to the login screen: the route is stubbed instead.
-const { current } = vi.hoisted(() => ({ current: { path: "/admin", fullPath: "/admin" } }))
+// A real ref: the template unwraps it as it does the composable's computed.
+const { current, isReadOnlyAdmin } = await vi.hoisted(async () => {
+  const { ref } = await import("vue")
+  return { current: { path: "/admin", fullPath: "/admin" }, isReadOnlyAdmin: ref(false) }
+})
 mockNuxtImport("useRoute", () => () => reactive(current))
 
-mockNuxtImport("useAuth", () => () => ({ user: { value: { firstName: "Fred", lastName: "Admin" } }, logout: () => {} }))
+mockNuxtImport("useAuth", () => () => ({
+  user: { value: { firstName: "Fred", lastName: "Admin" } },
+  isReadOnlyAdmin,
+  logout: () => {},
+}))
 
 async function mountAt(path: string) {
   Object.assign(current, { path, fullPath: path })
@@ -65,5 +73,20 @@ describe("admin layout sidebar", () => {
     const back = wrapper.find("a.account__site")
     expect(back.attributes("href")).toBe("/")
     expect(back.text()).toBe("Retour au site")
+  })
+})
+
+// Request Franck 2026-12-13 — helpers who browse the back-office without changing it.
+describe("admin layout for a read-only admin", () => {
+  it("says on every screen that nothing can be changed", async () => {
+    isReadOnlyAdmin.value = true
+    const wrapper = await mountAt("/admin/produits")
+    expect(wrapper.find('[role="status"].readonly').text()).toContain("Lecture seule")
+    isReadOnlyAdmin.value = false
+  })
+
+  it("shows nothing of the kind to a full admin", async () => {
+    const wrapper = await mountAt("/admin/produits")
+    expect(wrapper.find(".readonly").exists()).toBe(false)
   })
 })

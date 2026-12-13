@@ -60,7 +60,7 @@ export interface OrderShippingPortion {
 // ENUMS (Catégories légales FR, rôles, statuts, etc.)
 // ============================================================================
 
-export const userRoleEnum = pgEnum("user_role", ["customer", "vendor", "admin"])
+export const userRoleEnum = pgEnum("user_role", ["customer", "vendor", "admin", "admin_readonly"])
 export const addressTypeEnum = pgEnum("address_type", ["shipping", "billing", "both"])
 export const legalCategoryEnum = pgEnum("legal_category", ["A", "B", "C", "D", "none"])
 // Issue d'un événement d'audit (story 12.7b)

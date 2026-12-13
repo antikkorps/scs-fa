@@ -13,12 +13,12 @@ import { users } from "../db/schema.js"
 import { validationError } from "../http.js"
 import { authenticate } from "./authenticate.js"
 import { reauthenticate, sendReauthRefusal } from "./reauth.js"
-import { requireRole } from "./require-role.js"
+import { requireBackOffice } from "./require-role.js"
 import { resetSecondFactor } from "./two-factor.js"
 
 export const adminTwoFactorRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   /** POST /:id/totp/reset — the account's app, secret and recovery codes gone; it enrols again. */
   fastify.post(

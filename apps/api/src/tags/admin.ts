@@ -2,7 +2,7 @@ import { createTagSchema, updateTagSchema, uuidParamSchema } from "@armurier/sha
 import { asc, eq, sql } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { isRestrictViolation } from "../db/errors.js"
 import { productTags, tags } from "../db/schema.js"
@@ -27,7 +27,7 @@ const USAGE_COUNT = sql<number>`count(${productTags.tagId})::int`
  */
 export const adminTagRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   fastify.get("/", async (_request, reply) => {
     const rows = await db

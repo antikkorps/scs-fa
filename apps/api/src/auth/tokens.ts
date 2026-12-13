@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomUUID } from "node:crypto"
-import type { AuthTokens } from "@armurier/shared"
+import { type AuthTokens, isBackOfficeRole } from "@armurier/shared"
 import { and, eq, gt, isNull } from "drizzle-orm"
 import type { FastifyInstance } from "fastify"
 import type { DbExecutor } from "../artworks/reservation.js"
@@ -45,7 +45,7 @@ export interface SessionOwner {
  * organisation (story 12.8b) are capped.
  */
 export function sessionExpiryFor(user: SessionOwner, now = new Date()): Date | null {
-  if (user.role !== "admin" && user.organisationId === null) return null
+  if (!isBackOfficeRole(user.role) && user.organisationId === null) return null
   return new Date(now.getTime() + CAPPED_SESSION_DAYS * 24 * 60 * 60 * 1000)
 }
 

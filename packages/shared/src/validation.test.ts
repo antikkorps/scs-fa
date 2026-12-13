@@ -393,7 +393,7 @@ describe("adminInvitationSchema", () => {
   it("takes an e-mail and a name, trimmed and the e-mail lower-cased", () => {
     expect(
       adminInvitationSchema.parse({ email: " Fred@Example.FR ", firstname: " Fred ", lastname: " Martin " }),
-    ).toEqual({ email: "fred@example.fr", firstname: "Fred", lastname: "Martin" })
+    ).toEqual({ email: "fred@example.fr", firstname: "Fred", lastname: "Martin", role: "admin" })
   })
 
   it("refuses a missing name or a malformed e-mail", () => {

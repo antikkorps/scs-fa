@@ -16,7 +16,7 @@ import {
 import { and, asc, count, desc, eq, exists, ilike, inArray, isNotNull, isNull } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { containsPattern } from "../db/like.js"
 import { newsletterContacts, newsletterSubscriptions } from "../db/schema.js"
@@ -54,7 +54,7 @@ function listedContacts({ segment, status, search }: AdminNewsletterQuery) {
 
 export const adminNewsletterRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   /** GET /summary — subscriptions per segment × status, contacts with an address, confirmations not yet at the provider. */
   fastify.get("/summary", async (_request, reply) => {

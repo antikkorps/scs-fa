@@ -11,7 +11,7 @@ import { and, asc, count, eq, sql } from "drizzle-orm"
 import type { FastifyPluginAsync, FastifyRequest } from "fastify"
 import { recordAuditEvent } from "../audit/record.js"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { legalDocuments, organisations, users } from "../db/schema.js"
 import { sendLegalDocApprovedEmail, sendLegalDocRejectedEmail } from "../email.js"
@@ -131,7 +131,7 @@ async function auditDecision(
 
 export const adminLegalDocumentRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   // GET /api/admin/legal-documents — review queue, closest SLA deadline first
   fastify.get("/", async (request, reply) => {

@@ -2,7 +2,7 @@
 // setup (QR code, then a first code), the recovery codes regenerated, and
 // turning it off (password and code; never for an admin, for whom it is mandatory).
 
-import { totpCodeSchema, totpDisableSchema, totpSetupSchema } from "@armurier/shared"
+import { isBackOfficeRole, totpCodeSchema, totpDisableSchema, totpSetupSchema } from "@armurier/shared"
 import { eq } from "drizzle-orm"
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify"
 import { recordAuditEvent } from "../audit/record.js"
@@ -54,7 +54,7 @@ export const totpRoutes: FastifyPluginAsync = async (fastify) => {
       data: {
         enabled: user.totpEnabledAt !== null,
         enabledAt: user.totpEnabledAt,
-        required: user.role === "admin",
+        required: isBackOfficeRole(user.role),
         recoveryCodesLeft: user.totpEnabledAt ? await remainingRecoveryCodes(user.id) : 0,
       },
     })
@@ -114,7 +114,7 @@ export const totpRoutes: FastifyPluginAsync = async (fastify) => {
     if (!parsed.success) return reply.code(400).send(validationError(parsed.error.issues))
     const user = await currentUser(request)
     if (!user) return notFound(reply)
-    if (user.role === "admin") {
+    if (isBackOfficeRole(user.role)) {
       return reply.code(403).send({ error: "TotpRequired", message: "The app is mandatory for admin accounts" })
     }
     // Password and code, counted towards the lockout; a wrong password answers

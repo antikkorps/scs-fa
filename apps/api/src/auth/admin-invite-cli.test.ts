@@ -43,6 +43,18 @@ describe("admin invitation command", () => {
     expect(admin).toMatchObject({ role: "admin", firstname: "Fred", lastname: "de La Tour" })
   }, 60_000)
 
+  it("invites a read-only admin with --lecture-seule (request Franck 2026-12-13)", async () => {
+    const { status, output } = runInvite(["--lecture-seule", `sylvain${EMAIL_SUFFIX}`, "Sylvain", "Martin"])
+
+    expect(status, output).toBe(0)
+    expect(output).toContain("lecture seule")
+    const [reader] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, `sylvain${EMAIL_SUFFIX}`))
+    expect(reader).toMatchObject({ role: "admin_readonly", firstname: "Sylvain", lastname: "Martin" })
+  }, 60_000)
+
   it("explains how to call it when an argument is missing", () => {
     const { status, output } = runInvite([`fred${EMAIL_SUFFIX}`])
     expect(status).not.toBe(0)

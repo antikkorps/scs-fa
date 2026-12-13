@@ -11,7 +11,7 @@ import { eq } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { recordAuditEvent } from "../audit/record.js"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { orders, shipmentItems, shipments } from "../db/schema.js"
 import { enqueueInvoice } from "../henrri/queue.js"
@@ -54,7 +54,7 @@ const NET30_DAYS = 30
 
 export const adminShipmentRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   fastify.setErrorHandler((err, _request, reply) => {
     if (err instanceof ShipmentProblem) {

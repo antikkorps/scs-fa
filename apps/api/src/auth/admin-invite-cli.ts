@@ -1,22 +1,34 @@
-import { ADMIN_INVITATION_TTL_HOURS, AdminAlreadyActiveError, inviteAdmin, NotAnAdminError } from "./admin-invite.js"
+import {
+  ADMIN_INVITATION_TTL_HOURS,
+  AdminAlreadyActiveError,
+  AdminRoleMismatchError,
+  inviteAdmin,
+  NotAnAdminError,
+} from "./admin-invite.js"
 
 // Decision 2026-11-04 — `pnpm auth:admin-invite <email> <prénom> <nom>` (on the
 // server: `just admin-invite …`): creates an admin without a password and sends
 // them a single-use link to choose one. The link is printed too, to pass on
 // another way (Signal, by phone) if the e-mail does not arrive. Running it again
 // for the same admin sends a new link; the previous one stops working.
-const [email, firstname, ...lastnameWords] = process.argv.slice(2)
+// `--lecture-seule` first (request Franck 2026-12-13): an admin who reads the
+// back-office and changes nothing (`just admin-invite-readonly …`).
+const READ_ONLY_FLAG = "--lecture-seule"
+const args = process.argv.slice(2)
+const readOnly = args[0] === READ_ONLY_FLAG
+const [email, firstname, ...lastnameWords] = readOnly ? args.slice(1) : args
 const lastname = lastnameWords.join(" ")
 if (!email || !firstname || !lastname) {
-  console.error("Usage: pnpm auth:admin-invite <email> <prénom> <nom>")
+  console.error(`Usage: pnpm auth:admin-invite [${READ_ONLY_FLAG}] <email> <prénom> <nom>`)
   process.exit(1)
 }
+const kind = readOnly ? "Administrateur en lecture seule" : "Administrateur"
 
 try {
-  const invitation = await inviteAdmin({ email, firstname, lastname })
+  const invitation = await inviteAdmin({ email, firstname, lastname, role: readOnly ? "admin_readonly" : "admin" })
   console.info(
     invitation.created
-      ? `✅ Administrateur créé : ${invitation.email}`
+      ? `✅ ${kind} créé : ${invitation.email}`
       : `✅ Nouvelle invitation pour ${invitation.email} : le lien précédent ne fonctionne plus`,
   )
   console.info(
@@ -30,6 +42,10 @@ try {
   if (error instanceof NotAnAdminError) {
     console.error(
       `❌ ${email.trim().toLowerCase()} n'est pas un compte administrateur : une invitation ne change jamais un rôle.`,
+    )
+  } else if (error instanceof AdminRoleMismatchError) {
+    console.error(
+      `❌ ${email.trim().toLowerCase()} est administrateur avec un autre rôle : changez-le depuis l'écran Administrateurs du back-office.`,
     )
   } else if (error instanceof AdminAlreadyActiveError) {
     console.error(

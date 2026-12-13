@@ -52,6 +52,10 @@ seed:
 admin-invite email firstname +lastname:
     {{ compose }} exec api node_modules/.bin/tsx src/auth/admin-invite-cli.ts {{ email }} {{ firstname }} {{ lastname }}
 
+# Same, as a read-only admin: sees the whole back-office, changes nothing. Ex: just admin-invite-readonly sylvain@example.fr Sylvain Martin
+admin-invite-readonly email firstname +lastname:
+    {{ compose }} exec api node_modules/.bin/tsx src/auth/admin-invite-cli.ts --lecture-seule {{ email }} {{ firstname }} {{ lastname }}
+
 # Reference data + the demo catalogue (fake products, artworks, posts) — demo servers only, never the live site
 seed-demo:
     {{ compose }} exec api node_modules/.bin/tsx src/db/seed-cli.ts --demo
