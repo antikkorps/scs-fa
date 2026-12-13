@@ -442,6 +442,27 @@
       "when": 1796581437934,
       "tag": "0062_armes_historiques_tag",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797182622740,
+      "tag": "0063_admin_readonly_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797183520367,
+      "tag": "0064_admin_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797183674526,
+      "tag": "0065_menu_tir_sportif_carabines_accessoires",
+      "breakpoints": true
     }
   ]
 }

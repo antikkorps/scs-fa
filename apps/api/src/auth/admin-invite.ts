@@ -7,7 +7,12 @@
 // the password-reset mechanism, with a longer life. Their first login then
 // enrols the authenticator app, mandatory for admins (story 12.8e).
 import { randomBytes } from "node:crypto"
-import { type AdminInvitationInput, adminInvitationSchema, CURRENT_RGPD_CONSENT_VERSION } from "@armurier/shared"
+import {
+  type AdminInvitationInput,
+  adminInvitationSchema,
+  CURRENT_RGPD_CONSENT_VERSION,
+  isBackOfficeRole,
+} from "@armurier/shared"
 import { and, eq, isNull } from "drizzle-orm"
 import { recordAuditEvent } from "../audit/record.js"
 import { db } from "../db/client.js"
@@ -36,6 +41,14 @@ export interface AdminInvitation {
   emailSent: boolean
 }
 
+/** Request Franck 2026-12-13: an admin's role changes on the team screen, confirmed there, never by a new link. */
+export class AdminRoleMismatchError extends Error {
+  constructor(email: string) {
+    super(`${email} is an admin with another role: change it from the team screen`)
+    this.name = "AdminRoleMismatchError"
+  }
+}
+
 export class NotAnAdminError extends Error {
   constructor(email: string) {
     super(`${email} has an account that is not an admin: an invitation never changes a role`)
@@ -61,7 +74,7 @@ export async function inviteAdmin(
   now: Date = new Date(),
   inviter: Inviter | null = null,
 ): Promise<AdminInvitation> {
-  const { email, firstname, lastname } = adminInvitationSchema.parse(input)
+  const { email, firstname, lastname, role } = adminInvitationSchema.parse(input)
   const token = generateRefreshToken()
   // Hashed before the transaction: argon2 is slow and needs no lock.
   const unusablePasswordHash = await hashPassword(randomBytes(32).toString("base64url"))
@@ -72,7 +85,8 @@ export async function inviteAdmin(
       .from(users)
       .where(eq(users.email, email))
       .limit(1)
-    if (existing && existing.role !== "admin") throw new NotAnAdminError(email)
+    if (existing && !isBackOfficeRole(existing.role)) throw new NotAnAdminError(email)
+    if (existing && existing.role !== role) throw new AdminRoleMismatchError(email)
     if (existing?.totpEnabledAt) throw new AdminAlreadyActiveError(email)
 
     let id = existing?.id
@@ -82,7 +96,7 @@ export async function inviteAdmin(
         .values({
           email,
           passwordHash: unusablePasswordHash,
-          role: "admin",
+          role,
           firstname,
           lastname,
           rgpdConsentAt: now,
@@ -110,7 +124,7 @@ export async function inviteAdmin(
         entityType: "user",
         entityId: id,
         action: "user.admin_invited",
-        newValue: { renewed: Boolean(existing) },
+        newValue: { renewed: Boolean(existing), role },
         ipAddress: inviter?.ipAddress ?? null,
         userAgent: inviter?.userAgent ?? null,
       },

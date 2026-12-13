@@ -1,4 +1,4 @@
-import type { RegisterInput } from "@armurier/shared"
+import { isBackOfficeRole, type RegisterInput } from "@armurier/shared"
 import type { AuthUser } from "~/types/admin"
 
 // Unified auth for the whole site (storefront customers + admins). Both session
@@ -94,7 +94,9 @@ export function useAuth() {
   }
 
   const isAuthenticated = computed(() => Boolean(user.value))
-  const isAdmin = computed(() => user.value?.role === "admin")
+  // Full or read-only (request Franck 2026-12-13): both open the back-office.
+  const isAdmin = computed(() => isBackOfficeRole(user.value?.role))
+  const isReadOnlyAdmin = computed(() => user.value?.role === "admin_readonly")
 
   return {
     user,
@@ -108,5 +110,6 @@ export function useAuth() {
     resetPassword,
     isAuthenticated,
     isAdmin,
+    isReadOnlyAdmin,
   }
 }

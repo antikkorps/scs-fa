@@ -2,6 +2,7 @@ import { ARTWORK_ORIENTATIONS } from "./artwork.js"
 import { botTrapFields } from "./bot-guard.js"
 import {
   ADDRESS_TYPES,
+  BACK_OFFICE_ROLES,
   LEGAL_CATEGORIES,
   LEGAL_DOC_REJECTION_REASONS,
   LEGAL_DOC_TYPES,
@@ -139,9 +140,11 @@ export const adminInvitationSchema = z
     email: z.string().trim().toLowerCase().pipe(emailSchema),
     firstname: z.string().trim().min(1).max(100),
     lastname: z.string().trim().min(1).max(100),
+    // Request Franck 2026-12-13: a full admin unless asked otherwise.
+    role: z.enum(BACK_OFFICE_ROLES).default("admin"),
   })
   .strict()
-export type AdminInvitationInput = z.infer<typeof adminInvitationSchema>
+export type AdminInvitationInput = z.input<typeof adminInvitationSchema>
 
 export const resetPasswordSchema = z.object({
   token: z.string().min(20).max(256),

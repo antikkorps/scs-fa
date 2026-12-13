@@ -5,7 +5,7 @@ import type { FastifyPluginAsync } from "fastify"
 import sharp from "sharp"
 import { recordAuditEvent } from "../audit/record.js"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { artworks } from "../db/schema.js"
 import { env } from "../env.js"
@@ -76,7 +76,7 @@ export const artworkImageRoutes: FastifyPluginAsync = async (fastify) => {
 
 export const adminArtworkImageRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   /**
    * POST /api/admin/artworks/:slug/image — replace an artwork's visual.

@@ -4,7 +4,7 @@ import type { FastifyPluginAsync } from "fastify"
 import { orderHistory } from "../audit/history.js"
 import { recordAuditEvent } from "../audit/record.js"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { orders, paymentCarte, paymentVirement, refunds, users } from "../db/schema.js"
 import {
@@ -46,7 +46,7 @@ function searchCondition(search: string) {
 
 export const adminOrderRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   // GET /api/admin/orders/summary — headline counts for the dashboard overview.
   // Declared before `/:id` so "summary" is never parsed as an order id.

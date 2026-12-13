@@ -2,7 +2,7 @@ import { createSupplierSchema, updateSupplierSchema, uuidParamSchema } from "@ar
 import { asc, count, eq, sql } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { isUniqueViolation } from "../db/errors.js"
 import { products, suppliers } from "../db/schema.js"
@@ -31,7 +31,7 @@ const SUPPLIER_COLUMNS = {
  */
 export const adminSupplierRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   /** GET / — every supplier, with its product count (archived ones included: they still belong to it). */
   fastify.get("/", async (_request, reply) => {

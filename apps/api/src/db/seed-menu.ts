@@ -19,6 +19,17 @@ interface SeedEntry {
 const HUNTING = ["chasse"]
 const SPORT = ["tir-sportif"]
 
+// Fred, 2026-12-13: the same shooter's accessories under Chasse and Tir sportif.
+const SHOOTER_ACCESSORIES: SeedEntry[] = [
+  { slug: "nettoyage", label: "Nettoyage", category: "accessoire-tireur", subcategory: "nettoyage" },
+  {
+    slug: "securite-transport",
+    label: "Sécurité & transport",
+    category: "accessoire-tireur",
+    subcategory: "securite-transport",
+  },
+]
+
 const ammunitionBy = (tags: string[]): SeedEntry[] => [
   { slug: "canon-raye", label: "Canon rayé", category: "munition", subcategory: "munitions-canon-raye", tags },
   { slug: "canon-lisse", label: "Canon lisse", category: "munition", subcategory: "munitions-canon-lisse", tags },
@@ -95,13 +106,7 @@ export const INITIAL_MENU: SeedEntry[] = [
         label: "Accessoires",
         kind: "group",
         children: [
-          { slug: "nettoyage", label: "Nettoyage", category: "accessoire-tireur", subcategory: "nettoyage" },
-          {
-            slug: "securite-transport",
-            label: "Sécurité & transport",
-            category: "accessoire-tireur",
-            subcategory: "securite-transport",
-          },
+          ...SHOOTER_ACCESSORIES,
           { slug: "appeaux", label: "Appeaux", category: "accessoire-autre", subcategory: "appeaux" },
         ],
       },
@@ -120,6 +125,8 @@ export const INITIAL_MENU: SeedEntry[] = [
         children: [
           { slug: "categorie-c", label: "Catégorie C", category: "arme-longue", legal: "C", tags: SPORT },
           { slug: "categorie-b", label: "Catégorie B", category: "arme-longue", legal: "B", tags: SPORT },
+          // Fred, 2026-12-13: the carabines under Tir sportif too.
+          { slug: "carabines", label: "Carabines", category: "arme-longue", subcategory: "carabines", tags: SPORT },
         ],
       },
       {
@@ -154,6 +161,14 @@ export const INITIAL_MENU: SeedEntry[] = [
             tags: SPORT,
           },
         ],
+      },
+      // The live menu's shape (migration 0065): a filtered entry, not a heading.
+      {
+        slug: "accessoires",
+        label: "Accessoires du tireur",
+        category: "accessoire-tireur",
+        tags: SPORT,
+        children: SHOOTER_ACCESSORIES,
       },
     ],
   },

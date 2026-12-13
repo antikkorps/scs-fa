@@ -2,7 +2,7 @@ import { shopSettingsSchema } from "@armurier/shared"
 import type { FastifyPluginAsync } from "fastify"
 import { recordAuditEvent } from "../audit/record.js"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { shopSettings } from "../db/schema.js"
 import { validationError } from "../http.js"
@@ -11,7 +11,7 @@ import { loadShopSettings } from "./service.js"
 /** The shop settings (stories 12.9e, 12.10): read and replaced whole by an admin. */
 export const adminShopSettingsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   fastify.get("/", async (_request, reply) => reply.send({ data: await loadShopSettings() }))
 

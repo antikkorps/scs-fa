@@ -1,3 +1,4 @@
+import { isBackOfficeRole } from "@armurier/shared"
 import { asc, eq } from "drizzle-orm"
 import { db } from "../db/client.js"
 import { auditLogs, users } from "../db/schema.js"
@@ -49,6 +50,8 @@ export async function orderHistory(orderId: string): Promise<OrderHistoryEvent[]
   return rows.map(({ userRole, firstname, lastname, email, ...event }) => {
     if (!userRole) return { ...event, actor: { kind: "system", name: null } }
     const fullName = [firstname, lastname].filter(Boolean).join(" ")
-    return { ...event, actor: { kind: userRole, name: fullName || email } }
+    // A read-only admin who was made a full one acted as an admin: the team, either way.
+    const kind = isBackOfficeRole(userRole) ? "admin" : userRole
+    return { ...event, actor: { kind, name: fullName || email } }
   })
 }

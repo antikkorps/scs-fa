@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { CURRENT_RGPD_CONSENT_VERSION, USER_ROLES, type UserRole } from "@armurier/shared"
+import { CURRENT_RGPD_CONSENT_VERSION, isBackOfficeRole, USER_ROLES, type UserRole } from "@armurier/shared"
 import { like } from "drizzle-orm"
 import type { FastifyInstance, InjectOptions } from "fastify"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
@@ -8,11 +8,12 @@ import { db } from "../db/client.js"
 import { users } from "../db/schema.js"
 
 // Inventory guard (story 12.9f): every route under /api/admin, present and
-// future, refuses anonymous callers and every role but admin. A new admin
-// plugin that forgets `authenticate` + `requireRole("admin")` fails here.
+// future, refuses anonymous callers and every role outside the back-office,
+// and every change to a read-only admin (request Franck 2026-12-13). A new
+// admin plugin that forgets `authenticate` + `requireBackOffice` fails here.
 
 const ADMIN_PREFIX = "/api/admin"
-const NON_ADMIN_ROLES = USER_ROLES.filter((role) => role !== "admin")
+const NON_ADMIN_ROLES = USER_ROLES.filter((role) => !isBackOfficeRole(role))
 // HEAD mirrors GET; OPTIONS is the CORS preflight, answered for every path.
 const SKIPPED_METHODS = new Set(["HEAD", "OPTIONS"])
 const EMAIL_SUFFIX = "@admin-routes-guard.local"
@@ -112,5 +113,22 @@ describe("admin routes refuse non-admins (story 12.9f)", () => {
       }),
     )
     expect(statuses.filter((status) => !status.endsWith("→ 403"))).toEqual([])
+  })
+
+  it("refuses every change to a read-only admin, whatever the route", async () => {
+    const token = await tokenFor("admin_readonly")
+    const changes = adminRoutes.filter((route) => route.method !== "GET")
+    expect(changes.length).toBeGreaterThan(30)
+    const statuses = await Promise.all(
+      changes.map(async (route) => {
+        const res = await app.inject({
+          method: route.method,
+          url: concreteUrl(route.url),
+          headers: { authorization: `Bearer ${token}` },
+        })
+        return `${route.method} ${route.url} → ${res.statusCode} ${res.json().error}`
+      }),
+    )
+    expect(statuses.filter((status) => !status.endsWith("→ 403 ReadOnlyAdmin"))).toEqual([])
   })
 })

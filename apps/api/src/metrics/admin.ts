@@ -1,7 +1,7 @@
 import { adminMetricsQuerySchema } from "@armurier/shared"
 import type { FastifyPluginAsync } from "fastify"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { env } from "../env.js"
 import { validationError } from "../http.js"
 import { computeMetrics } from "./service.js"
@@ -12,7 +12,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // Admin business-metrics API. Mounted under /api/admin/metrics.
 export const adminMetricsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   // GET /api/admin/metrics?from=YYYY-MM-DD&to=YYYY-MM-DD — defaults to the last 30 days
   fastify.get("/", async (request, reply) => {
