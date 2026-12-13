@@ -62,12 +62,14 @@ onBeforeUnmount(() => {
             <template v-if="isAuthenticated">
               <NuxtLink to="/compte" class="mfoot">Mon compte</NuxtLink>
               <NuxtLink to="/compte/commandes" class="mfoot">Mes commandes</NuxtLink>
+              <NuxtLink to="/compte#compte-pro" class="mfoot">Espace professionnel</NuxtLink>
               <NuxtLink v-if="isAdmin" to="/admin" class="mfoot">Administration</NuxtLink>
               <button type="button" class="mfoot mfoot--btn" @click="emit('sign-out')">Déconnexion</button>
             </template>
             <template v-else>
               <NuxtLink to="/connexion" class="mfoot">Connexion</NuxtLink>
               <NuxtLink to="/inscription" class="mfoot mfoot--accent">Créer un compte</NuxtLink>
+              <NuxtLink to="/pro/inscription" class="mfoot">Compte professionnel</NuxtLink>
             </template>
           </div>
         </div>
