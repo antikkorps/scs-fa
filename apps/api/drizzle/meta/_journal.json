@@ -456,6 +456,13 @@
       "when": 1797183520367,
       "tag": "0064_admin_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797183674526,
+      "tag": "0065_menu_tir_sportif_carabines_accessoires",
+      "breakpoints": true
     }
   ]
 }

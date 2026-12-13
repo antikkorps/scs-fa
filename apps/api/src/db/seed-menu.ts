@@ -162,7 +162,14 @@ export const INITIAL_MENU: SeedEntry[] = [
           },
         ],
       },
-      { slug: "accessoires-du-tireur", label: "Accessoires du tireur", kind: "group", children: SHOOTER_ACCESSORIES },
+      // The live menu's shape (migration 0065): a filtered entry, not a heading.
+      {
+        slug: "accessoires",
+        label: "Accessoires du tireur",
+        category: "accessoire-tireur",
+        tags: SPORT,
+        children: SHOOTER_ACCESSORIES,
+      },
     ],
   },
   {

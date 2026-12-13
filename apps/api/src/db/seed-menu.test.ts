@@ -45,8 +45,8 @@ describe("the initial menu", () => {
   })
 
   it("gives Tir sportif the shooter's accessories: cleaning, safety and transport", () => {
-    const accessories = branch("tir-sportif", "accessoires-du-tireur")
-    expect(accessories).toMatchObject({ label: "Accessoires du tireur", kind: "group" })
+    const accessories = branch("tir-sportif", "accessoires")
+    expect(accessories).toMatchObject({ label: "Accessoires du tireur", category: "accessoire-tireur" })
     expect(accessories?.children?.map((child) => [child.label, child.category, child.subcategory])).toEqual([
       ["Nettoyage", "accessoire-tireur", "nettoyage"],
       ["Sécurité & transport", "accessoire-tireur", "securite-transport"],
