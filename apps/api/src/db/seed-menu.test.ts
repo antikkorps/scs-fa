@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { db } from "./client.js"
-import { insertEntries } from "./seed-menu.js"
+import { INITIAL_MENU, insertEntries } from "./seed-menu.js"
 
 // Story 12.15b — the initial menu on a server where a reference went missing.
 describe("insertEntries", () => {
@@ -24,5 +24,32 @@ describe("insertEntries", () => {
     expect(count).toBe(2)
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("testseed-ko"))
     warn.mockRestore()
+  })
+})
+
+// Fred, 2026-12-13: carabines under Tir sportif too, and the shooter's
+// accessories there as under Chasse.
+describe("the initial menu", () => {
+  const branch = (...slugs: string[]) =>
+    slugs.reduce<(typeof INITIAL_MENU)[number] | undefined>(
+      (entry, slug, index) => (index === 0 ? INITIAL_MENU : entry?.children)?.find((child) => child.slug === slug),
+      undefined,
+    )
+
+  it("offers the carabines under Chasse and under Tir sportif", () => {
+    expect(branch("chasse", "armes-longues", "carabines")).toMatchObject({ subcategory: "carabines", tags: ["chasse"] })
+    expect(branch("tir-sportif", "armes-longues", "carabines")).toMatchObject({
+      subcategory: "carabines",
+      tags: ["tir-sportif"],
+    })
+  })
+
+  it("gives Tir sportif the shooter's accessories: cleaning, safety and transport", () => {
+    const accessories = branch("tir-sportif", "accessoires-du-tireur")
+    expect(accessories).toMatchObject({ label: "Accessoires du tireur", kind: "group" })
+    expect(accessories?.children?.map((child) => [child.label, child.category, child.subcategory])).toEqual([
+      ["Nettoyage", "accessoire-tireur", "nettoyage"],
+      ["Sécurité & transport", "accessoire-tireur", "securite-transport"],
+    ])
   })
 })
