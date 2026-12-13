@@ -320,6 +320,18 @@ async function retry(id: string) {
         plus tard : les produits déjà importés seront mis à jour, jamais dupliqués.
       </p>
 
+      <!-- Fred, 2026-12-13: above the rows, so a long file does not hide it at the bottom. -->
+      <div class="actions actions--commit">
+        <button
+          class="btn btn-primary"
+          type="button"
+          :disabled="committing || toWrite + toArchive === 0"
+          @click="runCommit"
+        >
+          {{ committing ? "Import en cours…" : commitLabel || "Rien à importer" }}
+        </button>
+        <span v-if="commitError" class="err" role="alert">{{ commitError }}</span>
+      </div>
       <div class="chips" role="tablist" aria-label="Filtrer les lignes">
         <button
           v-for="f in PREVIEW_FILTERS"
@@ -373,17 +385,6 @@ async function retry(id: string) {
         Afficher {{ Math.min(PAGE, filtered.length - shown) }} lignes de plus ({{ filtered.length - shown }} restantes)
       </button>
 
-      <div class="actions actions--commit">
-        <button
-          class="btn btn-primary"
-          type="button"
-          :disabled="committing || toWrite + toArchive === 0"
-          @click="runCommit"
-        >
-          {{ committing ? "Import en cours…" : commitLabel || "Rien à importer" }}
-        </button>
-        <span v-if="commitError" class="err" role="alert">{{ commitError }}</span>
-      </div>
     </section>
 
     <section class="panel" aria-labelledby="history">
@@ -525,8 +526,9 @@ async function retry(id: string) {
 }
 .actions--commit {
   border-top: 1px solid var(--ink-line);
-  padding-top: 1rem;
-  margin-top: 1.2rem;
+  border-bottom: 1px solid var(--ink-line);
+  padding: 1rem 0;
+  margin: 1.2rem 0;
 }
 .stats {
   list-style: none;
