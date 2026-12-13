@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AdminTeamMember } from "@armurier/shared"
+import type { AdminTeamMember, BackOfficeRole } from "@armurier/shared"
 import { formatDateTime } from "~/utils/format"
 import { apiErrorCode } from "~/utils/formErrors"
 import { REAUTH_REFUSALS } from "~/utils/reauth"
@@ -9,10 +9,14 @@ import { REAUTH_REFUSALS } from "~/utils/reauth"
 // through a single-use link, then set up their authenticator app), send a new
 // link to one who has not finished, take an access back. Every change asks the
 // acting admin's password and code, and is journaled under their name.
+// Request Franck 2026-12-13: a member can be read-only (sees everything,
+// changes nothing), made a full admin when needed and back; never one's own role.
 definePageMeta({ layout: "admin", middleware: "admin" })
 useHead({ title: "Administrateurs — Administration SCS" })
 
 const api = useApi()
+// A read-only admin sees the team but is offered no change the API would refuse.
+const { isReadOnlyAdmin } = useAuth()
 const {
   data,
   pending,
@@ -26,7 +30,8 @@ const REFUSALS: Record<string, string> = {
   NotAnAdmin: "Cette adresse est déjà celle d'un compte client : une invitation ne change jamais un rôle.",
   AdminAlreadyActive:
     "Cet administrateur est déjà actif. S'il a perdu son téléphone, réinitialisez d'abord son application, puis réinvitez-le.",
-  OwnAccount: "Votre propre accès se retire par un autre administrateur.",
+  OwnAccount: "Votre propre accès se change par un autre administrateur.",
+  AdminRoleMismatch: "Cet administrateur a un autre rôle : changez-le depuis la liste.",
   NotFound: "Ce compte n'est plus administrateur.",
 }
 const refusalOf = (err: unknown, fallback: string) => {
@@ -37,6 +42,13 @@ const refusalOf = (err: unknown, fallback: string) => {
 const notice = ref("")
 // Shown only when the e-mail could not carry it: to pass on another way.
 const fallbackLink = ref("")
+
+const ROLE_LABELS: Record<BackOfficeRole, string> = { admin: "Administrateur", admin_readonly: "Lecture seule" }
+const otherRole = (role: BackOfficeRole): BackOfficeRole => (role === "admin" ? "admin_readonly" : "admin")
+const ROLE_CHANGE_LABELS: Record<BackOfficeRole, string> = {
+  admin: "Passer administrateur",
+  admin_readonly: "Passer en lecture seule",
+}
 
 const fullName = (member: AdminTeamMember) => [member.firstname, member.lastname].filter(Boolean).join(" ") || "—"
 
@@ -66,12 +78,21 @@ function resetMessages() {
 
 // ── Invite ─────────────────────────────────────────────────────────────────
 const inviting = ref(false)
-const invite = reactive({ email: "", firstname: "", lastname: "", password: "", code: "", busy: false, error: "" })
+const invite = reactive({
+  email: "",
+  firstname: "",
+  lastname: "",
+  role: "admin" as BackOfficeRole,
+  password: "",
+  code: "",
+  busy: false,
+  error: "",
+})
 
 function openInvite() {
   resetMessages()
   pendingAction.value = null
-  Object.assign(invite, { email: "", firstname: "", lastname: "", password: "", code: "", error: "" })
+  Object.assign(invite, { email: "", firstname: "", lastname: "", role: "admin", password: "", code: "", error: "" })
   inviting.value = true
 }
 
@@ -87,6 +108,7 @@ async function submitInvite() {
           email: invite.email.trim(),
           firstname: invite.firstname.trim(),
           lastname: invite.lastname.trim(),
+          role: invite.role,
           password: invite.password,
           code: invite.code.trim(),
         },
@@ -102,15 +124,22 @@ async function submitInvite() {
   }
 }
 
-// ── Resend an invitation / take an access back ─────────────────────────────
-const pendingAction = ref<{ kind: "resend" | "revoke"; member: AdminTeamMember } | null>(null)
+// ── Resend an invitation / change a role / take an access back ─────────────
+type ActionKind = "resend" | "role" | "revoke"
+const pendingAction = ref<{ kind: ActionKind; member: AdminTeamMember } | null>(null)
 const confirmation = reactive({ password: "", code: "", busy: false, error: "" })
 
-function startAction(kind: "resend" | "revoke", member: AdminTeamMember) {
+function startAction(kind: ActionKind, member: AdminTeamMember) {
   resetMessages()
   inviting.value = false
   Object.assign(confirmation, { password: "", code: "", error: "" })
   pendingAction.value = { kind, member }
+}
+
+const ACTION_LABELS: Record<ActionKind, string> = {
+  resend: "Envoyer un nouveau lien",
+  role: "Changer le rôle",
+  revoke: "Retirer l'accès",
 }
 
 async function submitAction() {
@@ -129,11 +158,16 @@ async function submitAction() {
             email: action.member.email,
             firstname: action.member.firstname || "Admin",
             lastname: action.member.lastname || "SCS",
+            role: action.member.role,
             ...credentials,
           },
         },
       )
       announceInvitation(result.data)
+    } else if (action.kind === "role") {
+      const role = otherRole(action.member.role)
+      await api(`/admin/admins/${action.member.id}/role`, { method: "PATCH", body: { role, ...credentials } })
+      notice.value = `${action.member.email} est maintenant : ${ROLE_LABELS[role].toLowerCase()}.`
     } else {
       await api(`/admin/admins/${action.member.id}/revoke`, { method: "POST", body: credentials })
       notice.value = `Accès retiré à ${action.member.email} : ses sessions sont fermées, le compte devient un compte client.`
@@ -156,7 +190,8 @@ async function submitAction() {
       <p class="intro">
         Les personnes qui ont accès à l'administration. Une personne invitée choisit elle-même son mot de passe avec
         un lien à usage unique, valable 72 heures, puis configure son application d'authentification à sa première
-        connexion. Chaque invitation et chaque retrait demande votre mot de passe et votre code, et il est journalisé.
+        connexion. Un administrateur en lecture seule consulte tout le back-office sans rien pouvoir modifier. Chaque
+        invitation, changement de rôle et retrait demande votre mot de passe et votre code, et il est journalisé.
       </p>
     </header>
 
@@ -166,13 +201,23 @@ async function submitAction() {
       <code>{{ fallbackLink }}</code>
     </p>
 
-    <button v-if="!inviting" type="button" class="btn btn-primary open-invite" @click="openInvite">
+    <button v-if="!inviting && !isReadOnlyAdmin" type="button" class="btn btn-primary open-invite" @click="openInvite">
       Inviter un administrateur
     </button>
 
     <form v-if="inviting" class="panel invite" @submit.prevent="submitInvite">
       <h2 class="panel__title">Inviter un administrateur</h2>
-      <p class="hint">Il aura accès à tout le back-office, comme vous.</p>
+      <fieldset class="field roles">
+        <legend>Rôle</legend>
+        <label class="choice">
+          <input v-model="invite.role" type="radio" name="invite-role" value="admin" />
+          Administrateur — accès à tout le back-office, comme vous
+        </label>
+        <label class="choice">
+          <input v-model="invite.role" type="radio" name="invite-role" value="admin_readonly" />
+          Lecture seule — consulte tout, ne modifie rien
+        </label>
+      </fieldset>
       <label class="field">
         <span>E-mail</span>
         <input v-model="invite.email" class="ctl" type="email" name="invite-email" autocomplete="off" required />
@@ -201,6 +246,10 @@ async function submitAction() {
           Envoyer un nouveau lien à <strong class="strong">{{ pendingAction.member.email }}</strong> ? Le lien précédent ne
           fonctionnera plus.
         </template>
+        <template v-else-if="pendingAction.kind === 'role'">
+          Passer <strong class="strong">{{ pendingAction.member.email }}</strong> en
+          « {{ ROLE_LABELS[otherRole(pendingAction.member.role)] }} » ? Le changement s'applique tout de suite.
+        </template>
         <template v-else>
           Retirer l'accès de <strong class="strong">{{ pendingAction.member.email }}</strong> à l'administration ? Ses
           sessions sont fermées tout de suite ; le compte devient un compte client.
@@ -210,7 +259,7 @@ async function submitAction() {
       <p v-if="confirmation.error" class="error" role="alert">{{ confirmation.error }}</p>
       <div class="actions">
         <button type="submit" class="btn btn-primary" :class="{ danger: pendingAction.kind === 'revoke' }" :disabled="confirmation.busy">
-          {{ pendingAction.kind === "resend" ? "Envoyer un nouveau lien" : "Retirer l'accès" }}
+          {{ ACTION_LABELS[pendingAction.kind] }}
         </button>
         <button type="button" class="btn btn-ghost" :disabled="confirmation.busy" @click="pendingAction = null">
           Annuler
@@ -225,8 +274,9 @@ async function submitAction() {
         <thead>
           <tr>
             <th>Administrateur</th>
+            <th>Rôle</th>
             <th>Accès</th>
-            <th><span class="sr-only">Actions</span></th>
+            <th v-if="!isReadOnlyAdmin"><span class="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>
@@ -236,8 +286,9 @@ async function submitAction() {
               <span v-if="member.isMe" class="me">vous</span>
               <span class="sub cell-break">{{ member.email }}</span>
             </td>
+            <td class="role">{{ ROLE_LABELS[member.role] }}</td>
             <td><AdminStatusTag v-bind="accessOf(member)" /></td>
-            <td class="action">
+            <td v-if="!isReadOnlyAdmin" class="action">
               <button
                 v-if="!member.totpEnabled"
                 type="button"
@@ -246,6 +297,15 @@ async function submitAction() {
                 @click="startAction('resend', member)"
               >
                 Renvoyer l'invitation
+              </button>
+              <button
+                v-if="!member.isMe"
+                type="button"
+                class="btn btn-ghost role-change"
+                :disabled="pendingAction !== null"
+                @click="startAction('role', member)"
+              >
+                {{ ROLE_CHANGE_LABELS[otherRole(member.role)] }}
               </button>
               <button
                 v-if="!member.isMe"
@@ -332,6 +392,23 @@ async function submitAction() {
   text-transform: uppercase;
   color: var(--paper-faint);
   margin-bottom: 0.4rem;
+}
+.roles {
+  border: 0;
+  padding: 0;
+  margin: 0 0 0.8rem;
+}
+.roles legend {
+  font-size: var(--fs-sm);
+  color: var(--paper-dim);
+  margin-bottom: 0.3rem;
+}
+.choice {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  font-size: var(--fs-sm);
+  padding: 0.2rem 0;
 }
 .field-row {
   display: grid;

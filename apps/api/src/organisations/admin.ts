@@ -12,7 +12,7 @@ import type { PgUpdateSetSource } from "drizzle-orm/pg-core"
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify"
 import { recordAuditEvent } from "../audit/record.js"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { isUniqueViolation } from "../db/errors.js"
 import { organisations, users } from "../db/schema.js"
@@ -144,7 +144,7 @@ async function memberOf(organisationId: string): Promise<Member | undefined> {
  */
 export const adminOrganisationRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   /** GET / — requests and accounts, newest first, filtered by status. */
   fastify.get("/", async (request, reply) => {

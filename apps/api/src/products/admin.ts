@@ -9,7 +9,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { recordAuditEvent } from "../audit/record.js"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import {
   legalCategories,
@@ -159,7 +159,7 @@ async function loadAdminProduct(id: string) {
 /** Admin CRUD over the armurerie catalogue (story 7.5a). */
 export const adminProductRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   // Suggestions « fréquemment achetés ensemble » (story 11.8) : greffées ici
   // pour hériter de l'authentification et du rôle posés juste au-dessus.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isBackOfficeRole } from "@armurier/shared"
 import type { CodeOutcome, LoginEnrolment, LoginMethod } from "~/composables/useAuth"
 
 definePageMeta({ layout: false })
@@ -31,7 +32,7 @@ async function submit() {
       else pending.value = { method: outcome.method, enrollment: outcome.enrollment }
       return
     }
-    if (outcome.user.role !== "admin") {
+    if (!isBackOfficeRole(outcome.user.role)) {
       error.value = NOT_ADMIN
       return
     }
@@ -45,7 +46,7 @@ async function submit() {
 }
 
 async function signedIn(outcome: CodeOutcome) {
-  if (outcome.user.role !== "admin") {
+  if (!isBackOfficeRole(outcome.user.role)) {
     pending.value = null
     error.value = NOT_ADMIN
     return

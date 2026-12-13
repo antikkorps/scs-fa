@@ -3,7 +3,7 @@ import { MAX_BLOG_IMAGE_SIZE_BYTES } from "@armurier/shared"
 import type { FastifyPluginAsync } from "fastify"
 import sharp from "sharp"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { replyForStorageReadFailure } from "../storage/http.js"
 import { storage } from "../storage/index.js"
 
@@ -20,7 +20,7 @@ const FILENAME_RE = /^[0-9a-f-]{36}\.webp$/
 /** POST /api/admin/blog/images — admin uploads an image; we convert it to WebP. */
 export const adminBlogImageRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   fastify.post("/", async (request, reply) => {
     if (!request.isMultipart()) {

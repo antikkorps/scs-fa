@@ -6,7 +6,7 @@ import { ADMIN_USER_SEARCH_LIMIT, adminUserSearchQuerySchema } from "@armurier/s
 import { and, asc, ilike, isNotNull, isNull, or, sql } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { containsPattern } from "../db/like.js"
 import { users } from "../db/schema.js"
@@ -14,7 +14,7 @@ import { validationError } from "../http.js"
 
 export const adminUserRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   /** GET /?q= — accounts whose e-mail, first name, last name or full name contains the search. */
   fastify.get("/", async (request, reply) => {

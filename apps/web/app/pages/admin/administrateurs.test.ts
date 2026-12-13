@@ -14,6 +14,7 @@ const FRED: AdminTeamMember = {
   email: "fred@scs-firearms.com",
   firstname: "Fred",
   lastname: "Martin",
+  role: "admin",
   totpEnabled: true,
   invitationExpiresAt: null,
   isMe: true,
@@ -23,6 +24,7 @@ const LEA: AdminTeamMember = {
   email: "lea@example.fr",
   firstname: "Léa",
   lastname: "Bernard",
+  role: "admin",
   totpEnabled: false,
   invitationExpiresAt: "2026-11-07T20:00:00Z",
   isMe: false,
@@ -32,6 +34,7 @@ const PAUL: AdminTeamMember = {
   id: "a3",
   email: "paul@example.fr",
   firstname: "Paul",
+  role: "admin_readonly",
   invitationExpiresAt: null,
 }
 
@@ -97,6 +100,7 @@ describe("admin/administrateurs.vue — the admin team", () => {
         email: "nora@example.fr",
         firstname: "Nora",
         lastname: "Blanc",
+        role: "admin",
         password: "MonMotDePasse",
         code: "123456",
       },
@@ -150,7 +154,14 @@ describe("admin/administrateurs.vue — the admin team", () => {
 
     expect(apiMock).toHaveBeenCalledWith("/admin/admins/invitations", {
       method: "POST",
-      body: { email: PAUL.email, firstname: "Paul", lastname: "Bernard", password: "MonMotDePasse", code: "123456" },
+      body: {
+        email: PAUL.email,
+        firstname: "Paul",
+        lastname: "Bernard",
+        role: "admin_readonly",
+        password: "MonMotDePasse",
+        code: "123456",
+      },
     })
   })
 
@@ -167,5 +178,54 @@ describe("admin/administrateurs.vue — the admin team", () => {
       body: { password: "MonMotDePasse", code: "123456" },
     })
     expect(wrapper.find("[role=status]").text()).toContain("paul@example.fr")
+  })
+})
+
+// Request Franck 2026-12-13 — read-only admins: browse everything, change nothing.
+describe("admin/administrateurs.vue — read-only admins", () => {
+  it("shows each member's role", async () => {
+    const wrapper = await mountPage()
+    expect(rowOf(wrapper, FRED.email)?.find(".role").text()).toBe("Administrateur")
+    expect(rowOf(wrapper, PAUL.email)?.find(".role").text()).toBe("Lecture seule")
+  })
+
+  it("invites a read-only admin when chosen", async () => {
+    const wrapper = await mountPage()
+    await wrapper.find("button.open-invite").trigger("click")
+    const form = wrapper.find("form.invite")
+    await form.find("input[name=invite-email]").setValue("sylvain@example.fr")
+    await form.find("input[name=invite-firstname]").setValue("Sylvain")
+    await form.find("input[name=invite-lastname]").setValue("Martin")
+    await form.find("input[name=invite-role][value=admin_readonly]").setValue(true)
+    apiMock.mockResolvedValueOnce({ data: { email: "sylvain@example.fr", created: true, emailSent: true } })
+
+    await confirmWith(form)
+
+    expect(apiMock).toHaveBeenCalledWith(
+      "/admin/admins/invitations",
+      expect.objectContaining({ body: expect.objectContaining({ role: "admin_readonly" }) }),
+    )
+  })
+
+  it("makes a read-only admin a full one after confirmation", async () => {
+    const wrapper = await mountPage()
+    const toggle = rowOf(wrapper, PAUL.email)?.find(".role-change")
+    expect(toggle?.text()).toBe("Passer administrateur")
+    await toggle?.trigger("click")
+    apiMock.mockResolvedValueOnce({ data: { role: "admin" } })
+
+    await confirmWith(wrapper.find("form.team-confirm"))
+
+    expect(apiMock).toHaveBeenCalledWith("/admin/admins/a3/role", {
+      method: "PATCH",
+      body: { role: "admin", password: "MonMotDePasse", code: "123456" },
+    })
+    expect(wrapper.find("[role=status]").text()).toContain(PAUL.email)
+  })
+
+  it("offers a full admin to become read-only, but never one's own role", async () => {
+    const wrapper = await mountPage()
+    expect(rowOf(wrapper, LEA.email)?.find(".role-change").text()).toBe("Passer en lecture seule")
+    expect(rowOf(wrapper, FRED.email)?.find(".role-change").exists()).toBe(false)
   })
 })

@@ -28,7 +28,7 @@ describe("the back-office's admin team (/api/admin/admins)", () => {
   let passwordHash: string
   let fred: { id: string; email: string; token: string; secret: string }
 
-  async function account(local: string, role: "customer" | "admin") {
+  async function account(local: string, role: "customer" | "admin" | "admin_readonly") {
     const email = `${local}-${Date.now()}-${Math.random()}${EMAIL_SUFFIX}`
     const [row] = await db
       .insert(users)
@@ -45,7 +45,7 @@ describe("the back-office's admin team (/api/admin/admins)", () => {
     return { id: row.id, email, token: app.jwt.sign({ sub: row.id, role }) }
   }
 
-  const call = (method: "GET" | "POST", url: string, token: string, payload?: object) =>
+  const call = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, token: string, payload?: object) =>
     app.inject({ method, url, headers: { authorization: `Bearer ${token}` }, ...(payload && { payload }) })
 
   /**
@@ -204,6 +204,110 @@ describe("the back-office's admin team (/api/admin/admins)", () => {
     expect(
       (await call("POST", `/api/admin/admins/${customer.id}/revoke`, fred.token, await confirmed())).statusCode,
     ).toBe(404)
+  })
+
+  // Request Franck 2026-12-13 — helpers who browse the back-office without changing it.
+  it("invites a read-only admin, listed with their role", async () => {
+    const email = `sylvain${EMAIL_SUFFIX}`
+    const invite = await call("POST", "/api/admin/admins/invitations", fred.token, {
+      email,
+      firstname: "Sylvain",
+      lastname: "Lecteur",
+      role: "admin_readonly",
+      ...(await confirmed()),
+    })
+    expect(invite.statusCode).toBe(201)
+
+    const team = (await call("GET", "/api/admin/admins", fred.token)).json().data as Array<Record<string, unknown>>
+    expect(team.find((member) => member.email === email)).toMatchObject({ role: "admin_readonly" })
+    expect(team.find((member) => member.id === fred.id)).toMatchObject({ role: "admin" })
+  })
+
+  it("lets a read-only admin read the back-office and change nothing in it", async () => {
+    const reader = await account("lecteur", "admin_readonly")
+
+    expect((await call("GET", "/api/admin/orders", reader.token)).statusCode).toBe(200)
+    expect((await call("GET", "/api/admin/admins", reader.token)).statusCode).toBe(200)
+    const change = await call("POST", "/api/admin/admins/invitations", reader.token, {
+      email: `intrus${EMAIL_SUFFIX}`,
+      firstname: "In",
+      lastname: "Trus",
+      password: PASSWORD,
+    })
+    expect(change.statusCode).toBe(403)
+    expect(change.json().error).toBe("ReadOnlyAdmin")
+  })
+
+  it("makes a read-only admin a full one and back, confirmed and journaled", async () => {
+    const helper = await account("promu", "admin_readonly")
+    const setRole = async (role: string) =>
+      call("PATCH", `/api/admin/admins/${helper.id}/role`, fred.token, { role, ...(await confirmed()) })
+
+    expect((await call("PATCH", `/api/admin/admins/${helper.id}/role`, fred.token, { role: "admin" })).statusCode).toBe(
+      400,
+    )
+    expect((await setRole("admin")).statusCode).toBe(200)
+    expect((await call("POST", "/api/admin/admins/invitations", helper.token, {})).statusCode).toBe(400)
+
+    expect((await setRole("admin_readonly")).statusCode).toBe(200)
+    const [after] = await db.select().from(users).where(eq(users.id, helper.id))
+    expect(after?.role).toBe("admin_readonly")
+    const events = await db.select().from(auditLogs).where(eq(auditLogs.entityId, helper.id))
+    expect(events.filter((event) => event.action === "user.admin_role_changed")).toHaveLength(2)
+  })
+
+  it("never lets an admin change their own role, nor make a customer an admin", async () => {
+    const own = await call("PATCH", `/api/admin/admins/${fred.id}/role`, fred.token, {
+      role: "admin_readonly",
+      ...(await confirmed()),
+    })
+    expect(own.statusCode).toBe(409)
+    expect(own.json().error).toBe("OwnAccount")
+
+    const customer = await account("pas-admin", "customer")
+    const promote = await call("PATCH", `/api/admin/admins/${customer.id}/role`, fred.token, {
+      role: "admin",
+      ...(await confirmed()),
+    })
+    expect(promote.statusCode).toBe(404)
+    const [still] = await db.select().from(users).where(eq(users.id, customer.id))
+    expect(still?.role).toBe("customer")
+  })
+
+  // Review 2026-12-13: two admins demoting each other at the same instant must
+  // not both succeed, or no full admin would be left to undo it.
+  it("always keeps a full admin, even when two demote each other at once", async () => {
+    const other = await account("steph", "admin")
+    const setup = (await call("POST", "/api/auth/totp/setup", other.token, { password: PASSWORD })).json().data
+    await call("POST", "/api/auth/totp/enable", other.token, { code: codeAt(setup.secret, -1) })
+    const stephConfirmation = { password: PASSWORD, code: codeAt(setup.secret, 1) }
+
+    const [fredDemotesSteph, stephDemotesFred] = await Promise.all([
+      call("PATCH", `/api/admin/admins/${other.id}/role`, fred.token, {
+        role: "admin_readonly",
+        ...(await confirmed()),
+      }),
+      call("PATCH", `/api/admin/admins/${fred.id}/role`, other.token, { role: "admin_readonly", ...stephConfirmation }),
+    ])
+
+    const statuses = [fredDemotesSteph.statusCode, stephDemotesFred.statusCode].sort()
+    expect(statuses).toEqual([200, 403])
+    const roles = await db
+      .select({ role: users.role })
+      .from(users)
+      .where(inArray(users.id, [fred.id, other.id]))
+    expect(roles.map((row) => row.role)).toContain("admin")
+    await db.update(users).set({ role: "admin" }).where(eq(users.id, fred.id))
+  })
+
+  it("takes a read-only admin's access back too", async () => {
+    const reader = await account("parti", "admin_readonly")
+
+    const res = await call("POST", `/api/admin/admins/${reader.id}/revoke`, fred.token, await confirmed())
+
+    expect(res.statusCode).toBe(200)
+    const [after] = await db.select().from(users).where(eq(users.id, reader.id))
+    expect(after?.role).toBe("customer")
   })
 
   it("is for admins only", async () => {

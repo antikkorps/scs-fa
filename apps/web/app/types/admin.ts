@@ -13,7 +13,7 @@ export interface AuthUser {
   email: string
   firstName: string
   lastName: string
-  role: "customer" | "vendor" | "admin"
+  role: UserRole
 }
 
 export interface OrderCustomer {
