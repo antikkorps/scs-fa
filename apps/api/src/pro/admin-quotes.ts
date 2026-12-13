@@ -9,7 +9,7 @@ import { and, count, desc, eq, type SQL, sql } from "drizzle-orm"
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify"
 import { recordAuditEvent } from "../audit/record.js"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { organisations, quoteRequestItems, quoteRequests, users } from "../db/schema.js"
 import { enqueueQuotation, processHenrriDocument } from "../henrri/queue.js"
@@ -96,7 +96,7 @@ async function replyWithQuote(reply: FastifyReply, id: string, statusCode = 200)
  */
 export const adminQuoteRequestRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   fastify.get("/", async (request, reply) => {
     const parsed = adminQuoteRequestListQuerySchema.safeParse(request.query)

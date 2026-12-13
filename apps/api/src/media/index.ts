@@ -9,7 +9,7 @@ import {
 import { and, asc, eq } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { media } from "../db/schema.js"
 import { validationError } from "../http.js"
@@ -70,7 +70,7 @@ async function galleryOf(ownerType: MediaOwnerType, ownerId: string) {
 /** Admin gallery management for every catalogue visual (story 7.5b). */
 export const adminMediaRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   /** GET /api/admin/media?ownerType=&ownerId= — one owner's gallery, in order. */
   fastify.get("/", async (request, reply) => {

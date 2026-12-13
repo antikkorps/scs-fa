@@ -6,7 +6,7 @@ import { buildApp } from "../app.js"
 import { db } from "../db/client.js"
 import { auditLogs, passwordResetTokens, users } from "../db/schema.js"
 import { sendAdminInvitationEmail } from "../email.js"
-import { ADMIN_INVITATION_TTL_HOURS, inviteAdmin } from "./admin-invite.js"
+import { ADMIN_INVITATION_TTL_HOURS, AdminRoleMismatchError, inviteAdmin } from "./admin-invite.js"
 
 vi.mock("../email.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../email.js")>()),
@@ -138,6 +138,28 @@ describe("inviting an admin", () => {
     const [account] = await db.select().from(users).where(eq(users.email, email))
     expect(account?.role).toBe("customer")
     expect(vi.mocked(sendAdminInvitationEmail)).not.toHaveBeenCalled()
+  })
+
+  it("creates a read-only admin when asked (request Franck 2026-12-13)", async () => {
+    const email = `lecture${EMAIL_SUFFIX}`
+
+    const invitation = await inviteAdmin({ email, firstname: "Sylvain", lastname: "Lecteur", role: "admin_readonly" })
+
+    expect(invitation.created).toBe(true)
+    const [account] = await db.select().from(users).where(eq(users.email, email))
+    expect(account?.role).toBe("admin_readonly")
+  })
+
+  it("never changes an admin's role through an invitation: the team screen does that", async () => {
+    const email = `deja-admin${EMAIL_SUFFIX}`
+    await inviteAdmin({ email, firstname: "Léa", lastname: "Admin" })
+
+    await expect(
+      inviteAdmin({ email, firstname: "Léa", lastname: "Admin", role: "admin_readonly" }),
+    ).rejects.toBeInstanceOf(AdminRoleMismatchError)
+
+    const [account] = await db.select().from(users).where(eq(users.email, email))
+    expect(account?.role).toBe("admin")
   })
 
   it("still hands the link back when the e-mail cannot be sent", async () => {

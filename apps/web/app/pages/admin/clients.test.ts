@@ -49,6 +49,12 @@ describe("admin/clients.vue — find a customer, reset their authenticator app",
     expect(wrapper.text()).toContain("3 caractères")
   })
 
+  it("tells a read-only admin apart (request Franck 2026-12-13)", async () => {
+    apiMock.mockImplementation(async () => ({ data: [{ ...JEANNE, role: "admin_readonly" }] }))
+    const wrapper = await searchFor("jeanne")
+    expect(wrapper.find("tbody tr").text()).toContain("Administrateur (lecture seule)")
+  })
+
   it("searches the accounts and shows who has the app", async () => {
     const wrapper = await searchFor("  armand ")
     expect(apiMock).toHaveBeenCalledWith("/admin/users?q=armand")

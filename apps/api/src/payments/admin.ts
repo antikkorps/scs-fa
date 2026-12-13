@@ -9,7 +9,7 @@ import { asc, count, eq } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { z } from "zod"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { orders, paymentVirement, users } from "../db/schema.js"
 import { validationError } from "../http.js"
@@ -52,7 +52,7 @@ const VIREMENT_FIELDS = {
 // Admin bank-transfer reconciliation. Mounted under /api/admin/payments.
 export const adminPaymentRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   // GET /api/admin/payments/virements — reconciliation queue (oldest first)
   fastify.get("/virements", async (request, reply) => {

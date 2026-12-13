@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isBackOfficeRole } from "@armurier/shared"
 import type { AdminUserRow } from "~/types/admin"
 import { formatDate } from "~/utils/format"
 import { apiErrorField } from "~/utils/formErrors"
@@ -28,6 +29,7 @@ const fullName = (row: AdminUserRow) => [row.firstname, row.lastname].filter(Boo
 
 function accountKind(row: AdminUserRow): string {
   if (row.role === "admin") return "Administrateur"
+  if (row.role === "admin_readonly") return "Administrateur (lecture seule)"
   if (row.isPro) return "Professionnel"
   return "Particulier"
 }
@@ -63,10 +65,9 @@ function resetDone() {
   confirming.value = null
   if (!row) return
   row.totpEnabled = false
-  notice.value =
-    row.role === "admin"
-      ? `Double authentification de ${row.email} réinitialisée : elle sera à reconfigurer à la prochaine connexion.`
-      : `Double authentification de ${row.email} réinitialisée : le client pourra en configurer une nouvelle depuis son compte.`
+  notice.value = isBackOfficeRole(row.role)
+    ? `Double authentification de ${row.email} réinitialisée : elle sera à reconfigurer à la prochaine connexion.`
+    : `Double authentification de ${row.email} réinitialisée : le client pourra en configurer une nouvelle depuis son compte.`
 }
 </script>
 

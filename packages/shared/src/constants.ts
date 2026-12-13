@@ -8,8 +8,18 @@ export const PRODUCT_AUDIENCES = ["public", "pro"] as const
 export type ProductAudience = (typeof PRODUCT_AUDIENCES)[number]
 export type LegalCategory = (typeof LEGAL_CATEGORIES)[number]
 
-export const USER_ROLES = ["customer", "vendor", "admin"] as const
+export const USER_ROLES = ["customer", "vendor", "admin", "admin_readonly"] as const
 export type UserRole = (typeof USER_ROLES)[number]
+
+// Request Franck 2026-12-13 — the roles that open the back-office. A read-only
+// admin sees everything a full admin sees and changes nothing: helpers who
+// should browse without touching the site.
+export const BACK_OFFICE_ROLES = ["admin", "admin_readonly"] as const
+export type BackOfficeRole = (typeof BACK_OFFICE_ROLES)[number]
+
+export function isBackOfficeRole(role: string | null | undefined): role is BackOfficeRole {
+  return (BACK_OFFICE_ROLES as readonly string[]).includes(role ?? "")
+}
 
 export const ADDRESS_TYPES = ["shipping", "billing", "both"] as const
 export type AddressType = (typeof ADDRESS_TYPES)[number]

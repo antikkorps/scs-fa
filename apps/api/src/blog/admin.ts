@@ -2,7 +2,7 @@ import { blogArticleCreateSchema, blogArticleUpdateSchema, blogQuerySchema, uuid
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { isUniqueViolation } from "../db/errors.js"
 import { blogPosts, users } from "../db/schema.js"
@@ -47,7 +47,7 @@ const FULL_FIELDS = {
 // Admin blog CRUD. Mounted under /api/admin/blog.
 export const adminBlogRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   // GET / — all posts (published or not), newest-first, filterable + paginated.
   fastify.get("/", async (request, reply) => {

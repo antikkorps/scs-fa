@@ -9,20 +9,85 @@ import {
   type AdminTeamMember,
   accountReauthSchema,
   adminInvitationRequestSchema,
+  adminRoleChangeSchema,
+  BACK_OFFICE_ROLES,
+  type BackOfficeRole,
   uuidParamSchema,
 } from "@armurier/shared"
-import { and, asc, eq, gt, isNull, max, sql } from "drizzle-orm"
-import type { FastifyPluginAsync, FastifyRequest } from "fastify"
+import { and, asc, eq, gt, inArray, isNull, max, sql } from "drizzle-orm"
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify"
 import { recordAuditEvent } from "../audit/record.js"
 import { db } from "../db/client.js"
 import { loginChallenges, passwordResetTokens, refreshTokens, users } from "../db/schema.js"
 import { validationError } from "../http.js"
-import { AdminAlreadyActiveError, inviteAdmin, NotAnAdminError } from "./admin-invite.js"
+import { AdminAlreadyActiveError, AdminRoleMismatchError, inviteAdmin, NotAnAdminError } from "./admin-invite.js"
 import { authenticate } from "./authenticate.js"
 import { reauthenticate, sendReauthRefusal } from "./reauth.js"
-import { requireRole } from "./require-role.js"
+import { requireBackOffice } from "./require-role.js"
 
 const CHANGE_RATE_LIMIT = { rateLimit: { max: 5, timeWindow: "1 minute" } }
+
+// Full and read-only admins alike: the team the screen lists and manages.
+const inBackOffice = inArray(users.role, [...BACK_OFFICE_ROLES])
+
+/** Request Franck 2026-12-13: nobody lowers nor removes their own rights; another admin does. */
+const refuseOwnAccount = (reply: FastifyReply) =>
+  reply.code(409).send({ error: "OwnAccount", message: "Another admin changes your own access" })
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+type TeamChange = "done" | "not_found" | "actor_demoted"
+
+/**
+ * Review 2026-12-13 — whether the acting admin is still a full one, every full
+ * admin's row locked until the change commits. Two admins demoting each other
+ * at once then run one after the other, and the second finds it can no longer
+ * act: the team always keeps a full admin (nobody changes their own role).
+ */
+async function actorStillFullAdmin(tx: Tx, actorId: string): Promise<boolean> {
+  const fullAdmins = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.role, "admin"), isNull(users.deletedAt)))
+    // One locking order for every caller, so two changes queue instead of deadlocking.
+    .orderBy(asc(users.id))
+    .for("update")
+  return fullAdmins.some((admin) => admin.id === actorId)
+}
+
+const sendTeamChangeRefusal = (reply: FastifyReply, outcome: TeamChange) =>
+  outcome === "actor_demoted"
+    ? reply.code(403).send({ error: "ReadOnlyAdmin", message: "Your account can no longer change the team" })
+    : reply.code(404).send({ error: "NotFound", message: "No admin with this id" })
+
+/** The admin's new back-office role, journaled under the acting admin. */
+async function changeRole(id: string, role: BackOfficeRole, request: FastifyRequest): Promise<TeamChange> {
+  return db.transaction(async (tx) => {
+    if (!(await actorStillFullAdmin(tx, request.user.sub))) return "actor_demoted"
+    const [target] = await tx
+      .select({ id: users.id, role: users.role })
+      .from(users)
+      .where(and(eq(users.id, id), inBackOffice, isNull(users.deletedAt)))
+      .for("update")
+    if (!target) return "not_found"
+    if (target.role === role) return "done"
+    await tx.update(users).set({ role, updatedAt: new Date() }).where(eq(users.id, id))
+    await recordAuditEvent(
+      {
+        userId: request.user.sub,
+        userRole: request.user.role,
+        entityType: "user",
+        entityId: id,
+        action: "user.admin_role_changed",
+        oldValue: { role: target.role },
+        newValue: { role },
+        ipAddress: request.ip,
+        userAgent: request.headers["user-agent"] ?? null,
+      },
+      tx,
+    )
+    return "done"
+  })
+}
 
 const inviterOf = (request: FastifyRequest) => ({
   id: request.user.sub,
@@ -32,7 +97,7 @@ const inviterOf = (request: FastifyRequest) => ({
 
 export const adminTeamRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   /** GET / — every admin, with where their access stands. */
   fastify.get("/", async (request, reply) => {
@@ -49,16 +114,18 @@ export const adminTeamRoutes: FastifyPluginAsync = async (fastify) => {
         email: users.email,
         firstname: users.firstname,
         lastname: users.lastname,
+        role: users.role,
         totpEnabled: sql<boolean>`${users.totpEnabledAt} is not null`,
         invitationExpiresAt: liveInvitation.expiresAt,
       })
       .from(users)
       .leftJoin(liveInvitation, eq(liveInvitation.userId, users.id))
-      .where(and(eq(users.role, "admin"), isNull(users.deletedAt)))
+      .where(and(inBackOffice, isNull(users.deletedAt)))
       .orderBy(asc(users.lastname), asc(users.firstname), asc(users.email))
 
     const data: AdminTeamMember[] = rows.map((row) => ({
       ...row,
+      role: row.role as BackOfficeRole,
       // An enrolled admin's reset link is no invitation.
       invitationExpiresAt: row.totpEnabled || !row.invitationExpiresAt ? null : row.invitationExpiresAt.toISOString(),
       isMe: row.id === request.user.sub,
@@ -92,6 +159,12 @@ export const adminTeamRoutes: FastifyPluginAsync = async (fastify) => {
           .code(409)
           .send({ error: "NotAnAdmin", message: "This e-mail belongs to an account that is not an admin" })
       }
+      if (error instanceof AdminRoleMismatchError) {
+        return reply.code(409).send({
+          error: "AdminRoleMismatch",
+          message: "This admin has another role: change it from the team list",
+        })
+      }
       if (error instanceof AdminAlreadyActiveError) {
         return reply.code(409).send({
           error: "AdminAlreadyActive",
@@ -102,26 +175,47 @@ export const adminTeamRoutes: FastifyPluginAsync = async (fastify) => {
     }
   })
 
+  /**
+   * PATCH /:id/role — request Franck 2026-12-13: a read-only admin becomes a
+   * full one when needed, and back. Never one's own role: another admin does it.
+   * Applies at once, the role being read from the account on every request.
+   */
+  fastify.patch("/:id/role", { config: CHANGE_RATE_LIMIT }, async (request, reply) => {
+    const params = uuidParamSchema.safeParse(request.params)
+    if (!params.success) return reply.code(400).send(validationError(params.error.issues))
+    const parsed = adminRoleChangeSchema.safeParse(request.body ?? {})
+    if (!parsed.success) return reply.code(400).send(validationError(parsed.error.issues))
+    if (params.data.id === request.user.sub) return refuseOwnAccount(reply)
+
+    const { role, ...confirmation } = parsed.data
+    const reauth = await reauthenticate(request.user.sub, confirmation, new Date())
+    if ("refusal" in reauth) return sendReauthRefusal(reply, reauth.refusal)
+
+    const outcome = await changeRole(params.data.id, role, request)
+    if (outcome !== "done") return sendTeamChangeRefusal(reply, outcome)
+    return reply.send({ data: { role } })
+  })
+
   /** POST /:id/revoke — the admin becomes a plain account: back-office, sessions and links gone. */
   fastify.post("/:id/revoke", { config: CHANGE_RATE_LIMIT }, async (request, reply) => {
     const params = uuidParamSchema.safeParse(request.params)
     if (!params.success) return reply.code(400).send(validationError(params.error.issues))
     const confirmation = accountReauthSchema.safeParse(request.body ?? {})
     if (!confirmation.success) return reply.code(400).send(validationError(confirmation.error.issues))
-    if (params.data.id === request.user.sub) {
-      return reply.code(409).send({ error: "OwnAccount", message: "Another admin removes your own access" })
-    }
+    if (params.data.id === request.user.sub) return refuseOwnAccount(reply)
 
     const reauth = await reauthenticate(request.user.sub, confirmation.data, new Date())
     if ("refusal" in reauth) return sendReauthRefusal(reply, reauth.refusal)
 
-    const revoked = await db.transaction(async (tx) => {
+    const outcome = await db.transaction(async (tx): Promise<TeamChange> => {
+      if (!(await actorStillFullAdmin(tx, request.user.sub))) return "actor_demoted"
       const [demoted] = await tx
-        .update(users)
-        .set({ role: "customer", updatedAt: new Date() })
-        .where(and(eq(users.id, params.data.id), eq(users.role, "admin")))
-        .returning({ id: users.id })
-      if (!demoted) return false
+        .select({ id: users.id, role: users.role })
+        .from(users)
+        .where(and(eq(users.id, params.data.id), inBackOffice))
+        .for("update")
+      if (!demoted) return "not_found"
+      await tx.update(users).set({ role: "customer", updatedAt: new Date() }).where(eq(users.id, demoted.id))
       await tx.delete(refreshTokens).where(eq(refreshTokens.userId, demoted.id))
       await tx.delete(loginChallenges).where(eq(loginChallenges.userId, demoted.id))
       await tx
@@ -135,16 +229,16 @@ export const adminTeamRoutes: FastifyPluginAsync = async (fastify) => {
           entityType: "user",
           entityId: demoted.id,
           action: "user.admin_revoked",
-          oldValue: { role: "admin" },
+          oldValue: { role: demoted.role },
           newValue: { role: "customer" },
           ipAddress: request.ip,
           userAgent: request.headers["user-agent"] ?? null,
         },
         tx,
       )
-      return true
+      return "done"
     })
-    if (!revoked) return reply.code(404).send({ error: "NotFound", message: "No admin with this id" })
+    if (outcome !== "done") return sendTeamChangeRefusal(reply, outcome)
     return reply.send({ data: { revoked: true } })
   })
 }
