@@ -74,6 +74,14 @@ describe("AppHeader", () => {
     expect(wrapper.find(".menu").text()).toContain("Créer un compte")
   })
 
+  // Franck, 2026-12-13: the pro space could not be found from the site.
+  it("account menu leads a visitor to the pro signup", async () => {
+    const wrapper = await mountSuspended(AppHeader)
+    await wrapper.find('button[aria-label="Mon compte"]').trigger("click")
+    const link = wrapper.findAll(".menu a").find((anchor) => anchor.text() === "Compte professionnel")
+    expect(link?.attributes("href")).toBe("/pro/inscription")
+  })
+
   it("account menu offers admin + logout when signed in as admin", async () => {
     isAuthenticated.value = true
     isAdmin.value = true
@@ -82,6 +90,8 @@ describe("AppHeader", () => {
     const menu = wrapper.find(".menu").text()
     expect(menu).toContain("Administration")
     expect(menu).toContain("Déconnexion")
+    const pro = wrapper.findAll(".menu a").find((anchor) => anchor.text() === "Espace professionnel")
+    expect(pro?.attributes("href")).toBe("/compte#compte-pro")
   })
 
   it("opens the Gun Art mega-menu with a link to the collection", async () => {

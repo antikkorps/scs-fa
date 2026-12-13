@@ -36,6 +36,8 @@ const { reopen } = useConsent()
         <NuxtLink to="/#about">À propos</NuxtLink>
         <NuxtLink to="/reglementation">Réglementation</NuxtLink>
         <NuxtLink to="/compte">Mon compte</NuxtLink>
+        <!-- Franck, 2026-12-13: the pro space had no way in; a signed-in customer is sent on to their account. -->
+        <NuxtLink to="/pro/inscription">Espace professionnel</NuxtLink>
         <NuxtLink to="/panier">Panier</NuxtLink>
       </nav>
 

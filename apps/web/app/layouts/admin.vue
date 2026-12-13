@@ -56,6 +56,7 @@ const groups = [
     items: [
       { to: "/admin/blog", label: "Journal", icon: "✎" },
       { to: "/admin/newsletter", label: "Newsletter", icon: "◎" },
+      { to: "/admin/notes", label: "Notes", icon: "✐" },
     ],
   },
 ]
