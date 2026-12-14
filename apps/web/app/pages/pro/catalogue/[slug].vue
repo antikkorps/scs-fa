@@ -3,6 +3,7 @@ import { MAX_QUOTE_LINE_QTY, MAX_QUOTE_LINES } from "@armurier/shared"
 import type { ProProductDetail } from "~/types/quote"
 import { artworkImage, formatEuros } from "~/utils/format"
 import { isRegulated, legalCategoryLabel } from "~/utils/product"
+import { variantName } from "~/utils/productVariants"
 
 // Story 12.8c — one article of the pro catalogue: choose the variant and the
 // quantity, and add it to the request being prepared.
@@ -42,9 +43,6 @@ onMounted(async () => {
 
 const selected = computed(() => product.value?.variants.find((variant) => variant.id === variantId.value) ?? null)
 const netPriceHt = computed(() => selected.value?.netPriceHt ?? product.value?.netPriceHt ?? null)
-
-const variantName = (variant: ProProductDetail["variants"][number]) =>
-  [variant.finition, variant.munition, variant.couleur].filter(Boolean).join(" · ") || variant.skuVariant
 
 const ADD_ERRORS: Record<string, string> = {
   QuantityTooLarge: `Une ligne compte ${MAX_QUOTE_LINE_QTY.toLocaleString("fr-FR")} unités au plus.`,
