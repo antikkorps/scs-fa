@@ -5,7 +5,7 @@ import { and, desc, eq } from "drizzle-orm"
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify"
 import { z } from "zod"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { catalogImportImages, catalogImports, products, suppliers } from "../db/schema.js"
 import { env } from "../env.js"
@@ -121,7 +121,7 @@ function reportRow(row: ImportPlan["rows"][number]) {
 /** Admin: bulk import of supplier catalogues (story 12.2). */
 export const adminCatalogImportRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   /**
    * POST /preview — dry run. Nothing is written; the response lists what each

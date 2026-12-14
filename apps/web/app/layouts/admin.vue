@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { user, logout } = useAuth()
+const { user, isReadOnlyAdmin, logout } = useAuth()
 
 // Grouped by job, so the rail stays scannable as the back-office grows. The
 // dashboard stands alone at the top; every other screen belongs to one group.
@@ -56,6 +56,7 @@ const groups = [
     items: [
       { to: "/admin/blog", label: "Journal", icon: "✎" },
       { to: "/admin/newsletter", label: "Newsletter", icon: "◎" },
+      { to: "/admin/notes", label: "Notes", icon: "✐" },
     ],
   },
 ]
@@ -116,6 +117,11 @@ async function signOut() {
           <button class="account__out" type="button" @click="signOut">Déconnexion</button>
         </div>
       </header>
+
+      <!-- Request Franck 2026-12-13: the API refuses every change from this account; say so up front. -->
+      <p v-if="isReadOnlyAdmin" class="readonly" role="status">
+        <strong>Lecture seule</strong> — vous pouvez tout consulter ; aucune modification ne sera enregistrée.
+      </p>
 
       <div class="content">
         <slot />
@@ -277,6 +283,14 @@ async function signOut() {
 .account__out:hover {
   color: var(--brass);
   border-color: var(--brass);
+}
+.readonly {
+  margin: 0;
+  padding: 0.6rem var(--gutter);
+  border-bottom: 1px solid var(--brass-deep);
+  background: var(--ink-soft);
+  color: var(--brass);
+  font-size: 0.92rem;
 }
 .content {
   padding: clamp(1.4rem, 4vw, 2.4rem) var(--gutter) 4rem;

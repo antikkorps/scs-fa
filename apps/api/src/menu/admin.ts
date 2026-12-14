@@ -9,7 +9,7 @@ import {
 import { eq } from "drizzle-orm"
 import type { FastifyPluginAsync, FastifyReply } from "fastify"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import type { DbExecutor } from "../db/client.js"
 import { isUniqueViolation } from "../db/errors.js"
 import { menuEntries } from "../db/schema.js"
@@ -99,7 +99,7 @@ async function updateEntry(id: string, patch: UpdateMenuEntryInput, tx: DbExecut
  */
 export const adminMenuRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   fastify.get("/", async (_request, reply) => reply.send({ data: await loadMenuEntries() }))
 

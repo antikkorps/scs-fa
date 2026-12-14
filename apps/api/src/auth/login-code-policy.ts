@@ -1,3 +1,5 @@
+import { isBackOfficeRole } from "@armurier/shared"
+
 // Story 12.8a — which accounts confirm their login with an e-mailed code.
 //
 // The members of an organisation (story 12.8b), whatever its status: a code at
@@ -25,7 +27,7 @@ export async function secondFactorFor(user: {
   emailVerifiedAt: Date | null
 }): Promise<SecondFactor | null> {
   if (user.totpEnabledAt) return "totp"
-  if (user.role === "admin") return "totp_enrollment"
+  if (isBackOfficeRole(user.role)) return "totp_enrollment"
   if (!user.emailVerifiedAt || (await requiresLoginCode(user))) return "email_code"
   return null
 }

@@ -10,7 +10,7 @@ import {
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import {
   artists,
@@ -189,7 +189,7 @@ async function repriceAvailablePrints(
 /** Admin CRUD over the products ↔ artworks pair, plus the numbered prints. */
 export const adminArtworkRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   // GET / — every artwork, published or not, with what an edition is worth today.
   fastify.get("/", async (_request, reply) => {

@@ -60,7 +60,7 @@ export interface OrderShippingPortion {
 // ENUMS (Catégories légales FR, rôles, statuts, etc.)
 // ============================================================================
 
-export const userRoleEnum = pgEnum("user_role", ["customer", "vendor", "admin"])
+export const userRoleEnum = pgEnum("user_role", ["customer", "vendor", "admin", "admin_readonly"])
 export const addressTypeEnum = pgEnum("address_type", ["shipping", "billing", "both"])
 export const legalCategoryEnum = pgEnum("legal_category", ["A", "B", "C", "D", "none"])
 // Issue d'un événement d'audit (story 12.7b)
@@ -921,6 +921,20 @@ export const suppliers = pgTable(
   // L'import de catalogue (story 12.2) désigne un fournisseur par son nom :
   // « BGM Winfield » et « bgm winfield » doivent être le même, jamais deux.
   (t) => [uniqueIndex("uq_suppliers_name_ci").on(sql`lower(${t.name})`)],
+)
+
+// Request Fred via Franck, 2026-12-13 — short notes the back-office team
+// leaves itself; shared by every admin. A note outlives its author's account.
+export const adminNotes = pgTable(
+  "admin_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    subject: varchar("subject", { length: 120 }).notNull(),
+    body: text("body").notNull(),
+    authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("idx_admin_notes_created").on(t.createdAt)],
 )
 
 export const suppliersRelations = relations(suppliers, ({ many }) => ({

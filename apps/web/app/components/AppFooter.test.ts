@@ -17,4 +17,11 @@ describe("AppFooter", () => {
     const link = explorer.findAll("a").find((anchor) => anchor.text() === "Armes d'occasion")
     expect(link?.attributes("href")).toContain("occasion")
   })
+
+  // Franck, 2026-12-13: the pro space could not be found from the site.
+  it("leads to the pro space from the house column", async () => {
+    const wrapper = await mountSuspended(AppFooter)
+    const link = wrapper.findAll("a").find((anchor) => anchor.text() === "Espace professionnel")
+    expect(link?.attributes("href")).toBe("/pro/inscription")
+  })
 })

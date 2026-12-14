@@ -10,7 +10,7 @@ import {
 import { asc, eq, sql } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { artists, artworkSeries, artworks, artworkThemes } from "../db/schema.js"
 import { validationError } from "../http.js"
@@ -40,7 +40,7 @@ const DISTINCT_ARTWORKS = sql<number>`count(distinct ${artworks.id})::int`
  */
 export const adminArtworkEditorialRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   // --- Artists -------------------------------------------------------------
 

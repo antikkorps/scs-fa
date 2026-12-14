@@ -9,6 +9,7 @@ const ORGANISATION_ID = "5d0c2f2e-7a0e-4a52-9c39-0f8f0b0b7c11"
 const customer = { id: "u1", role: "customer", organisationId: null }
 const pro = { id: "u2", role: "customer", organisationId: ORGANISATION_ID }
 const admin = { id: "u3", role: "admin", organisationId: null }
+const readOnlyAdmin = { id: "u4", role: "admin_readonly", organisationId: null }
 
 describe("who confirms a login with an e-mailed code (story 12.8b)", () => {
   it("asks it of every member of an organisation, whatever its status", async () => {
@@ -43,6 +44,10 @@ describe("an address never confirmed (audit 2026-11-15, M1)", () => {
     expect(await secondFactorFor(account({ role: "admin" }))).toBe("totp_enrollment")
   })
 
+  it("makes the app mandatory for a read-only admin too: they see every customer's data", async () => {
+    expect(await secondFactorFor(account({ role: "admin_readonly" }))).toBe("totp_enrollment")
+  })
+
   it("keeps the code at every login for an organisation's member", async () => {
     expect(await secondFactorFor({ ...account({ organisationId: ORGANISATION_ID }), emailVerifiedAt: VERIFIED })).toBe(
       "email_code",
@@ -53,6 +58,7 @@ describe("an address never confirmed (audit 2026-11-15, M1)", () => {
 describe("whose session is capped 7 days after the login", () => {
   it("caps admins and members of an organisation", () => {
     expect(sessionExpiryFor(admin, NOW)).toEqual(CAP)
+    expect(sessionExpiryFor(readOnlyAdmin, NOW)).toEqual(CAP)
     expect(sessionExpiryFor(pro, NOW)).toEqual(CAP)
   })
 

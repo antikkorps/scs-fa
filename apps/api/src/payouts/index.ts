@@ -10,7 +10,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { recordAuditEvent } from "../audit/record.js"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { artists, beneficiaries, beneficiaryPayouts, orders, products } from "../db/schema.js"
 import { validationError } from "../http.js"
@@ -31,7 +31,7 @@ const PENDING_HT = sql<string>`coalesce(sum(${beneficiaryPayouts.amountHt}) filt
  */
 export const adminPayoutRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   /** GET /beneficiaries — with the running totals, so "who owes what" is one screen. */
   fastify.get("/beneficiaries", async (_request, reply) => {

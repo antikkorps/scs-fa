@@ -48,6 +48,7 @@ import { isInternalCall, rateLimitKey, trustDirectPrivatePeer } from "./net/clie
 import { adminNewsletterRoutes } from "./newsletter/admin.js"
 import { newsletterRoutes } from "./newsletter/index.js"
 import { startNewsletterPurgeScheduler } from "./newsletter/retention.js"
+import { adminNoteRoutes } from "./notes/admin.js"
 import { adminOrderRoutes } from "./orders/admin.js"
 import { startOrderConfirmationScheduler } from "./orders/confirmation.js"
 import { startUnpaidOrderSweep } from "./orders/expiry.js"
@@ -207,6 +208,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await fastify.register(adminPayoutRoutes, { prefix: "/api/admin/finance" })
   await fastify.register(adminCatalogImportRoutes, { prefix: "/api/admin/catalog-imports" })
   await fastify.register(adminSupplierRoutes, { prefix: "/api/admin/suppliers" })
+  await fastify.register(adminNoteRoutes, { prefix: "/api/admin/notes" })
 
   // SLA 4.4: in-process breach alerting (no-op under tests / when interval is 0)
   startLegalDocSlaScheduler(fastify)

@@ -113,12 +113,14 @@ async function signOut() {
                 <p class="menu__hello">Bonjour {{ user?.firstName || "" }}</p>
                 <NuxtLink to="/compte" class="menu__item" role="menuitem">Mon compte</NuxtLink>
                 <NuxtLink to="/compte/commandes" class="menu__item" role="menuitem">Mes commandes</NuxtLink>
+                <NuxtLink to="/compte#compte-pro" class="menu__item" role="menuitem">Espace professionnel</NuxtLink>
                 <NuxtLink v-if="isAdmin" to="/admin" class="menu__item" role="menuitem">Administration</NuxtLink>
                 <button type="button" class="menu__item" role="menuitem" @click="signOut">Déconnexion</button>
               </template>
               <template v-else>
                 <NuxtLink to="/connexion" class="menu__item" role="menuitem">Connexion</NuxtLink>
                 <NuxtLink to="/inscription" class="menu__item" role="menuitem">Créer un compte</NuxtLink>
+                <NuxtLink to="/pro/inscription" class="menu__item" role="menuitem">Compte professionnel</NuxtLink>
               </template>
             </div>
           </Transition>

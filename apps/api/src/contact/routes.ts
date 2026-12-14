@@ -11,7 +11,7 @@ import { and, count, desc, eq, gt } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { recordAuditEvent } from "../audit/record.js"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import { contactMessages, users } from "../db/schema.js"
 import { sendContactMessageAlertEmail } from "../email.js"
@@ -73,7 +73,7 @@ export const contactRoutes: FastifyPluginAsync = async (fastify) => {
 
 export const adminContactRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   fastify.get("/", async (request, reply) => {
     const status = (request.query as { status?: string }).status

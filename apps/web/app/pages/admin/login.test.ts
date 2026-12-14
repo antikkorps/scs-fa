@@ -47,6 +47,18 @@ describe("admin/login.vue (story 12.8e)", () => {
     expect(navigateToMock).toHaveBeenCalledWith("/admin")
   })
 
+  it("opens the back-office to a read-only admin too (request Franck 2026-12-13)", async () => {
+    login.mockResolvedValue({ status: "code_required", method: "totp", expiresIn: 600 })
+    verifyLoginCode.mockResolvedValue({ user: { role: "admin_readonly" } })
+    const wrapper = await signIn()
+
+    await wrapper.find('input[autocomplete="one-time-code"]').setValue("123456")
+    await wrapper.find("form").trigger("submit")
+    await flushPromises()
+
+    expect(navigateToMock).toHaveBeenCalledWith("/admin")
+  })
+
   it("has a new admin enrol the app before entering", async () => {
     login.mockResolvedValue({
       status: "code_required",

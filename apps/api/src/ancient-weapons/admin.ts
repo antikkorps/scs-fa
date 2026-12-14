@@ -2,7 +2,7 @@ import { createAncientWeaponSchema, updateAncientWeaponSchema, uuidParamSchema }
 import { and, asc, desc, eq, sql } from "drizzle-orm"
 import type { FastifyPluginAsync } from "fastify"
 import { authenticate } from "../auth/authenticate.js"
-import { requireRole } from "../auth/require-role.js"
+import { requireBackOffice } from "../auth/require-role.js"
 import { db } from "../db/client.js"
 import {
   ancientWeapons,
@@ -83,7 +83,7 @@ async function loadAdminWeapon(productId: string) {
 /** Admin CRUD over the products ↔ ancient_weapons pair. */
 export const adminAncientWeaponRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", authenticate)
-  fastify.addHook("preHandler", requireRole("admin"))
+  fastify.addHook("preHandler", requireBackOffice)
 
   // GET / — every collection weapon, published or not (unlike the public list).
   fastify.get("/", async (_request, reply) => {
