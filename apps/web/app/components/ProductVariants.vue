@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import type { ProductVariant } from "~/types/product"
 import { inStock } from "~/utils/product"
+import { variantName } from "~/utils/productVariants"
 
 // The variant picker of a product page: the variant drives price, stock and the cart.
 defineProps<{ variants: ProductVariant[] }>()
 const selected = defineModel<string | null>({ required: true })
-
-const variantLabel = (variant: ProductVariant) =>
-  variant.finition ?? variant.munition ?? variant.couleur ?? variant.skuVariant
 </script>
 
 <template>
@@ -23,7 +21,7 @@ const variantLabel = (variant: ProductVariant) =>
         :aria-pressed="variant.id === selected"
         @click="selected = variant.id"
       >
-        {{ variantLabel(variant) }}
+        {{ variantName(variant) }}
       </button>
     </div>
   </fieldset>
