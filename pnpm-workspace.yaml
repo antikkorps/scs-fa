@@ -58,7 +58,7 @@ overrides:
   # 7.1.1 (advisory found 2026-12-06): command injection when the command is not a plain program name.
   "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
   # ws: pong flood DoS (via @nuxt/devtools).
-  "ws@>=8.0.0 <8.23.0": "8.23.0"
+  "ws@>=8.0.0 <8.23.0": "8.23.4"
   # tar: non-finite PAX size, the one tar advisory fixed in 7.x (see auditConfig).
   "tar@>=7.0.0 <7.5.24": "7.5.24"
   # Not a fix: unctx 3 (Nuxt 4.6) declares unplugin ^3.3.0, @nuxt/fonts settles for 3.0.
